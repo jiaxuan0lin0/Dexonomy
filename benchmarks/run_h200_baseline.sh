@@ -9,14 +9,15 @@ if [[ "$(hostname -s)" != "crane7" ]]; then
     echo "ERROR: H200 benchmark must run on crane7"
     exit 2
 fi
-if [[ $# -ne 3 ]]; then
-    echo "usage: $0 PROCESS_PER_GPU MANIFEST EXP_NAME"
+if [[ $# -lt 3 || $# -gt 4 ]]; then
+    echo "usage: $0 PROCESS_PER_GPU MANIFEST EXP_NAME [MESH_QUERY_BACKEND]"
     exit 2
 fi
 
 process_per_gpu=$1
 manifest=$2
 exp_name=$3
+mesh_query_backend=${4:-trimesh}
 repo_root=$(git rev-parse --show-toplevel)
 python_bin=${DEXONOMY_PYTHON:-~/miniconda3/envs/dexonomy-h200/bin/python}
 dexrun_bin=${DEXONOMY_DEXRUN:-~/miniconda3/envs/dexonomy-h200/bin/dexrun}
@@ -26,6 +27,8 @@ artifact_root=${H200_ARTIFACT_ROOT:-benchmark_artifacts/${SLURM_JOB_ID}}
 artifact_dir=${artifact_root}/${exp_name}
 run_root=${save_root}/${exp_name}_sharpa
 init_root=${run_root}/init_data
+mesh_cache_size=${H200_MESH_CACHE_SIZE:-32}
+input_limit=${H200_INPUT_LIMIT:-}
 
 cd "$repo_root"
 if [[ -e "$run_root" ]]; then
@@ -45,10 +48,16 @@ export MKL_NUM_THREADS=1
 export OPENBLAS_NUM_THREADS=1
 export NUMEXPR_NUM_THREADS=1
 
-"$python_bin" benchmarks/stage_fixed_manifest.py \
-    --manifest "$manifest" \
-    --source-root "$source_init_root" \
+stage_command=(
+    "$python_bin" benchmarks/stage_fixed_manifest.py
+    --manifest "$manifest"
+    --source-root "$source_init_root"
     --dest-root "$init_root"
+)
+if [[ -n "$input_limit" ]]; then
+    stage_command+=(--limit "$input_limit")
+fi
+"${stage_command[@]}"
 
 command=(
     "$dexrun_bin"
@@ -60,6 +69,8 @@ command=(
     op.grasp.device=cuda
     'op.grasp.gpus=[0]'
     "op.grasp.process_per_gpu=$process_per_gpu"
+    "op.grasp.mesh_query_backend=$mesh_query_backend"
+    "op.grasp.mesh_cache_size=$mesh_cache_size"
     op.grasp.step=100
 )
 run_command=("${command[@]}")
@@ -79,6 +90,9 @@ fi
     echo "SLURM_CPU_BIND=${SLURM_CPU_BIND:-}"
     echo "SLURM_MEM_BIND=${SLURM_MEM_BIND:-}"
     echo "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
+    echo "mesh_query_backend=$mesh_query_backend"
+    echo "mesh_cache_size=$mesh_cache_size"
+    echo "input_limit=${input_limit:-all}"
     taskset -pc $$
     grep -E '^(Cpus_allowed_list|Mems_allowed_list):' /proc/self/status
     git rev-parse HEAD
@@ -126,6 +140,10 @@ if [[ -d "$run_root/grasp_data" ]]; then
     success_count=$(find "$run_root/grasp_data" -type f -name '*.npy' | wc -l)
 fi
 elapsed=$((end_epoch - start_epoch))
+"$python_bin" benchmarks/summarize_mesh_query_metrics.py \
+    "$run_root/log/grasp_admm_0/mesh_query_metrics" \
+    --elapsed-seconds "$elapsed" \
+    --output "$artifact_dir/mesh-query-metrics.json"
 {
     echo "status=$status"
     echo "process_per_gpu=$process_per_gpu"

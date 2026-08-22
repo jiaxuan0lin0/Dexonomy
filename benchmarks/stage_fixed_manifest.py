@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import os
+from collections import OrderedDict
 from pathlib import Path
 
 
@@ -23,11 +24,36 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def balanced_prefix(entries: list[dict], limit: int | None) -> list[dict]:
+    """Select a deterministic round-robin prefix across template directories."""
+    if limit is None or limit >= len(entries):
+        return entries
+    groups: OrderedDict[str, list[dict]] = OrderedDict()
+    for entry in entries:
+        template = Path(entry["path"]).parts[0]
+        groups.setdefault(template, []).append(entry)
+    selected = []
+    row = 0
+    while len(selected) < limit:
+        added = False
+        for group in groups.values():
+            if row < len(group):
+                selected.append(group[row])
+                added = True
+                if len(selected) == limit:
+                    break
+        if not added:
+            break
+        row += 1
+    return selected
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--source-root", required=True, type=Path)
     parser.add_argument("--dest-root", required=True, type=Path)
+    parser.add_argument("--limit", type=int)
     args = parser.parse_args()
 
     require_slurm()
@@ -37,7 +63,8 @@ def main() -> None:
     if dest_root.exists() and any(dest_root.iterdir()):
         raise SystemExit(f"ERROR: destination is not empty: {dest_root}")
 
-    for entry in manifest["entries"]:
+    entries = balanced_prefix(manifest["entries"], args.limit)
+    for entry in entries:
         relative = Path(entry["path"])
         source = source_root / relative
         if not source.is_file():
@@ -49,7 +76,7 @@ def main() -> None:
         os.link(source, destination)
 
     staged = sum(1 for _ in dest_root.rglob("*.npy"))
-    expected = manifest["selected_files"]
+    expected = len(entries)
     if staged != expected:
         raise ValueError(f"staged {staged} files, expected {expected}")
     print(f"staged {staged} files in {dest_root}")

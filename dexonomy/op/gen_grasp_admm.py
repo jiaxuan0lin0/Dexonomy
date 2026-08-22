@@ -560,9 +560,11 @@ def _single_grasp_impl(param):
                     grasp_data['ext_center'],
                 )
                 if res == None:
+                    runtime.increment("qp_failure_count")
                     terminated = True
                     break
             except:
+                runtime.increment("qp_failure_count")
                 terminated = True
                 break
             finally:
@@ -617,6 +619,7 @@ def _single_grasp_impl(param):
             lam = torch.where(condition, 0., lam)
 
     if terminated: # fallback
+        runtime.increment("terminated_count")
         sim_env.reset_qpos(grasp_data["grasp_qpos"][0])
         hand_cbody, obj_cpn_w = grasp_data["hand_cbody"], grasp_data["obj_cpn_w"]
         hand_cpn_b = sim_env.transform_cpn_w2b(hand_cbody, grasp_data["hand_cpn_w"])
@@ -636,6 +639,7 @@ def _single_grasp_impl(param):
     succ_flag, ho_c = grasp_filter.forward(grasp_data)
     grasp_data["ho_c"] = ho_c
     if not succ_flag:
+        runtime.increment("grasp_filter_failure_count")
         sim_env.save_debug(debug_path)
         return input_path
 
@@ -684,6 +688,7 @@ def _single_grasp_impl(param):
 
         succ_flag, _ = pregrasp_filter.forward(None)
         if not succ_flag:
+            runtime.increment("pregrasp_filter_failure_count")
             sim_env.save_debug(debug_path)
             return input_path
 
@@ -695,6 +700,7 @@ def _single_grasp_impl(param):
     os.makedirs(os.path.dirname(grasp_path), exist_ok=True)
     grasp_data["n_evo"] += 1
     np.save(grasp_path, grasp_data)
+    runtime.increment("successful_grasp_count")
     runtime.add_time("output_io_seconds", time.perf_counter() - output_start)
     logging.debug(f"save to {grasp_path}")
     return input_path
