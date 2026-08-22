@@ -62,6 +62,14 @@ command=(
     "op.grasp.process_per_gpu=$process_per_gpu"
     op.grasp.step=100
 )
+run_command=("${command[@]}")
+if [[ -n "${H200_CPROFILE_OUTPUT:-}" ]]; then
+    run_command=(
+        "$python_bin" -m cProfile
+        -o "$artifact_dir/$H200_CPROFILE_OUTPUT"
+        "$dexrun_bin" "${command[@]:1}"
+    )
+fi
 
 {
     date -Is
@@ -76,7 +84,7 @@ command=(
     git rev-parse HEAD
     git status --short
     printf "command="
-    printf "%q " "${command[@]}"
+    printf "%q " "${run_command[@]}"
     printf "\n"
     nvidia-smi
     nvidia-smi topo -m
@@ -104,7 +112,7 @@ trap cleanup EXIT
 
 start_epoch=$(date +%s)
 set +e
-/usr/bin/time -v -o "$artifact_dir/time.txt" "${command[@]}" \
+/usr/bin/time -v -o "$artifact_dir/time.txt" "${run_command[@]}" \
     > "$artifact_dir/stdout.txt" 2>&1
 status=$?
 set -e
