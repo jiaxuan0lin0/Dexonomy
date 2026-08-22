@@ -31,6 +31,8 @@ venv/
 /.hydra/
 /runs/
 /wandb/
+/benchmark_artifacts/
+/slurm-*.out
 MUJOCO_LOG.TXT
 /task/
 
