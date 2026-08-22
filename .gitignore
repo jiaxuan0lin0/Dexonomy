@@ -1,11 +1,40 @@
+# Python bytecode and build metadata
 __pycache__/
-*.egg-info
+*.py[cod]
+*.egg-info/
+build/
+dist/
 
-.vscode
-*.npy
+# Test, lint, and coverage caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
-debug*
-output*
-assets/object
+# Local environments, IDEs, and OS files
+.venv/
+venv/
+.env
+.vscode/
+.idea/
+.DS_Store
+
+# Downloaded datasets, archives, and tool caches
+/assets/object/
+/assets/raw/
+.cache/
+
+# Generated experiment data and logs
+/output*/
+/debug*/
+/.hydra/
+/runs/
+/wandb/
 MUJOCO_LOG.TXT
-task/
+/task/
+
+# Generated NumPy data is excluded by default. Hand initialization templates
+# are small source assets required to reproduce the Sharpa pipeline.
+*.npy
+!/assets/hand/**/init_tmpl/*.npy

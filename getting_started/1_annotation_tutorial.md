@@ -59,13 +59,27 @@ We are actively developing a more user-friendly annotation interface, which is e
 
 ![alt text](../img/tutorial_mujoco_gui.png)
 
-1. (Optional) Add a [keyframe](https://mujoco.readthedocs.io/en/stable/XMLreference.html#keyframe) into XML and load it.
-2. Use the `Joint` panel to adjust joints, or `Control` panel during simulation.
-3. Use `Copy pose` to get hand qpos and save to `raw_anno/first_try.yaml` like:
+1. Launch the repository-local pose editor. It opens the MuJoCo 3D viewer and a
+   second window with one numeric input and slider per actuator:
+   ```bash
+   dexannotate assets/hand/custom/right.xml
+   ```
+   For SHARPA, `dexannotate` without a model path uses
+   `assets/hand/sharpa/right.xml` by default.
+2. Drag a slider for coarse adjustment, or enter a floating-point value and
+   press Enter for precise adjustment. Both controls and MuJoCo's native
+   `Control` sliders share `data.ctrl` and stay synchronized. Values outside an
+   actuator's XML `ctrlrange` are visibly clamped.
+3. Keep **Run physics** selected while using position actuators. In this mode,
+   `ctrl` is the controller target and `qpos` is the actual simulated pose. You
+   can pause integration to inspect the current pose without changing it.
+4. Click **Print ctrl + qpos** to inspect both arrays, or **Copy qpos YAML** to
+   copy the actual `qpos` in annotation format. Save it to
+   `raw_anno/first_try.yaml` like:
 ```yaml
 qpos: [-0.017, 0.47, 0.74, 0.74, -0.02, 0.49, 0.74, 0.74, 0.03, 0.47, 0.74, 0.74, 0.0, 0.05, 0.36, 0.74, 0.74, 0.1, 1.22, 0.16, 0.11, 0.7]
 ```
-4. To generate the 3D mesh and visualize it:
+5. To generate the 3D mesh and visualize it:
 ```bash
 dexrun hand=custom op=tmpl
 dexrun hand=custom op=v3d task.data=init_tmpl
@@ -80,6 +94,10 @@ We provide two options for annotating contact points and normals in CloudCompare
 <summary>Option A: Annotate in handframe (direct method)</summary>
 
 1. Load the posed hand mesh into CloudCompare and compute the *per-triangle* normals.
+To run CloudCompare
+```bash
+flatpak run org.cloudcompare.CloudCompare
+```
 ![alt text](../img/tutorial_cc_1.png)
 2. Use the *point picking* tool to select a contact point and get its corresponding normal.
 ![alt text](../img/tutorial_cc_2.png)
@@ -114,8 +132,8 @@ contact:
 
 To visualize the annotated contacts:
 ```bash
-dexrun hand=custom op=tmpl
-dexrun hand=custom op=v3d task.data=init_tmpl task.hand.contact=True
+dexrun hand=sharpa op=tmpl
+dexrun hand=sharpa op=v3d op.data=init_tmpl op.hand.contact=True
 ```
 `op=tmpl` will also automatically check for mismatches between annotated contact points and body names — a common issue in practice.
 
@@ -145,5 +163,5 @@ rh_palm: [
 
 To visualize the annotated hand skeleton:
 ```bash
-dexrun hand=custom op=v3d task.data=init_tmpl task.hand.skeleton=True
+dexrun hand=sharpa op=v3d op.data=init_tmpl op.hand.skeleton=True
 ```

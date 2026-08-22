@@ -4,7 +4,7 @@ This tutorial provides a step-by-step guide for using the code and exploring its
 ## Template Preparation
 To convert annotated files into valid grasp templates, run:
 ```bash
-dexrun op=tmpl hand=allegro
+dexrun op=tmpl hand=sharpa
 ```
 - Results are saved to: `init_tmpl_dir` (default: `assets/hand/allegro/init_tmpl`) defined in [dexonomy/config/base.yaml](https://github.com/JYChen18/Dexonomy/blob/main/dexonomy/config/base.yaml#L23)
 
@@ -13,8 +13,16 @@ Grasp synthesis consists of three core ops: `init`, `grasp`, and `test`.
 
 ### 1. `init`: Optimize Object Pose
 This op samples and optimizes the object pose while keeping the hand fixed. It uses a single initial template on one GPU:
+One template one time
 ```bash
-dexrun op=init hand=allegro exp_name=first_try tmpl_name=fingertip_small 'init_gpu=[0]' op.object.n_cfg=20
+dexrun op=init hand=sharpa exp_name=first_try tmpl_name=1_Large_Diameter 'init_gpu=[0]' op.object.n_cfg=20
+```
+all templates one time:
+```bash
+for tmpl_file in assets/hand/sharpa/init_tmpl/*.npy; do
+  tmpl=$(basename "$tmpl_file" .npy)
+  dexrun op=init hand=sharpa exp_name=first_try tmpl_name="$tmpl" 'init_gpu=[0]' op.object.n_cfg=20
+done
 ```
 - Valid results are saved to: `init_dir` (default: `output/first_try_allegro/initialization`)
 - Logs are saved to: `log_dir` (default: `output/first_try_allegro/log/init_0/main.log`)
@@ -23,7 +31,7 @@ dexrun op=init hand=allegro exp_name=first_try tmpl_name=fingertip_small 'init_g
 ### 2. `grasp`: Refine Hand Pose
 This op refines the hand's palm pose and joint positions (qpos) in simulation while keeping the object fixed. Currently, it only supports MuJoCo on CPU.
 ```bash
-dexrun op=grasp hand=allegro exp_name=first_try
+dexrun op=grasp hand=sharpa exp_name=first_try
 ```
 - Valid results are saved to: `grasp_dir` (default: `output/first_try_allegro/grasp_data`)
 - Logs are saved to: `log_dir` (default: `output/first_try_allegro/log/grasp_0/main.log`) 
@@ -88,10 +96,16 @@ dexrun op=vusd hand=allegro exp_name=first_try op.n_max=20 op.data=init op.succ=
 
 ### 2. `vis_3d`: Visualize Individually in OBJ Formats
 ```bash
-dexrun op=v3d hand=allegro exp_name=first_try op.data=init op.object.contact=True op.hand.contact=True 
+dexrun op=v3d hand=sharpa exp_name=first_try_admm op.data=init op.object.contact=True op.hand.contact=True 
 ```
 - This mode supports to visualize contacts and hand collision skeleton.
 - The same debugging options as in `vis_usd` are also available here.
+
+## Visualize the generated grasping
+```bash
+python dexonomy/visualize_obj.py \
+  /data/jiaxuanLin/fun_grasp/grasp_gen/Dexonomy/output/first_try_admm_sharpa/vis_3d/grasp
+```
 
 ## Statistics Calculation
 Run the following command *at any time* to compute statistics:

@@ -686,7 +686,7 @@ def operate_grasp_admm(cfg: dict):
     if len(input_path_lst) == 0:
         return
 
-    cfg_dict = OmegaConf.to_container(cfg, resolve=False)
+    cfg_dict = OmegaConf.to_container(cfg, resolve=True)
     if cfg.op.grasp.device == "cuda":
         param_lst = []
         for i, path in enumerate(input_path_lst):

@@ -26,17 +26,33 @@ TODO: add scene_cfg examples for articulated objects, clutter scenes, and other 
 
 
 ## Installation
-Our code is tested on **Ubuntu 20.04** with **NVIDIA RTX 3090** GPUs. 
+Our code is tested on **Ubuntu 20.04** with **NVIDIA RTX 3090** GPUs. The provided
+Conda environment also targets **Ubuntu 24.04 + RTX 50-series (Blackwell)** GPUs
+using the PyTorch CUDA 12.8 wheel. It requires an NVIDIA Linux driver version of
+at least 570.26.
 
 ```bash
 git submodule update --init --recursive --progress
 
-conda create -n dexonomy python=3.10 
+PYTHONNOUSERSITE=1 conda env create -f environment.yml
 conda activate dexonomy
-pip install -e .
+```
+
+To update an existing environment instead:
+
+```bash
+PYTHONNOUSERSITE=1 conda env update -n dexonomy -f environment.yml
+```
+
+Verify that both PyTorch and Warp can see the GPU:
+
+```bash
+python -c "import torch, warp as wp; wp.init(); print(torch.__version__, torch.cuda.get_device_name(), torch.cuda.get_device_capability())"
 ```
 
 (Optional) BODex is only used for collision-free grasping trajectory synthesis. Currently, we only provide support for UR10e + shadow hand.
+Building BODex also requires a system CUDA 12.8 toolkit (`nvcc --version`), in
+addition to the CUDA runtime bundled with PyTorch.
 
 ```bash
 cd third_party/BODex

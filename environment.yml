@@ -1,0 +1,24 @@
+name: dexonomy
+
+channels:
+  - conda-forge
+
+dependencies:
+  # Python 3.10 is shared by Dexonomy, usd-core and the bundled BODex code.
+  - python=3.10
+  - pip>=24
+  - setuptools>=69
+  - wheel
+  # Required when the optional BODex CUDA extensions are built.
+  - cmake
+  - ninja
+  - pip:
+      # CUDA 12.8 wheels include native Blackwell (sm_120) support for RTX 50 GPUs.
+      - --extra-index-url https://download.pytorch.org/whl/cu128
+      - torch==2.7.1+cu128
+      - ruamel.yaml.clib>=0.2.12
+      - -e .
+
+variables:
+  # Keep packages from ~/.local out of this environment.
+  PYTHONNOUSERSITE: "1"

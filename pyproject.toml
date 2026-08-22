@@ -10,7 +10,7 @@ authors = [{name = "Jiayi Chen", email = "jiayichen@pku.edu.cn"}]
 dependencies = [
     "torch>=2.5.0",
     "numpy==2.2.6",
-    "warp-lang==1.8.0",
+    "warp-lang==1.8.1",
     "mujoco==3.3.3",
     "trimesh[easy]==4.5.3",
     "matplotlib==3.10.3",
@@ -30,3 +30,4 @@ dexkill = "dexonomy.kill:main"
 dexrun = "dexonomy.main:main"     # Single-operation runner
 dexsyn = "dexonomy.script:main"  # Full pipeline runner
 dexsyn_admm = "dexonomy.script_admm:main"  # Full pipeline runner
+dexannotate = "dexonomy.annotate_pose:main"  # Interactive actuator pose editor
