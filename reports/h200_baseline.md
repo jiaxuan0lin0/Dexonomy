@@ -1,6 +1,6 @@
 # H200 baseline and CPU scheduling
 
-Status: phase-0 final 10,000-input repeats pending. All results below use one H200 (GPU
+Status: phase-0 reduced-volume repeats pending. All results below use one H200 (GPU
 0), the fixed input manifests, 100 ADMM steps, and the unmodified numerical
 algorithm. Raw logs are under the ignored `benchmark_artifacts/62186` tree.
 
@@ -121,5 +121,19 @@ order keeps them unchanged until their later gates.
   more than 700 GiB available RAM, and GPU memory plateaued at the expected
   context count.
 - `p16` is the selected production baseline setting; the 3,960-input run serves
-  as its warmup. The remaining phase-0 gate is three 10,000-input formal
-  repeats and their variance summary.
+  as its warmup.
+
+## Reduced-volume decision
+
+A first 10,000-input repeat was intentionally cancelled after about seven
+minutes, following the user's request to avoid unnecessarily long tests. Its
+625 partial successful outputs remain in an isolated directory and are excluded
+from all benchmark statistics. The Slurm allocation and repository were not
+affected.
+
+Subsequent development uses 264 inputs for iteration and 3,300 inputs for stage
+correctness/performance gates. The formal baseline stability result is therefore
+three 3,300-input repeats rather than three 10,000-input repeats. This explicit
+user-directed deviation from the original 10,000-input recommendation must be
+carried into the final report; it is not presented as satisfying that original
+sample-size requirement.
