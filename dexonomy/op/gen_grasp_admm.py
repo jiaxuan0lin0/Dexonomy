@@ -7,6 +7,7 @@ import torch
 import trimesh
 import mujoco
 import time
+from pathlib import Path
 from omegaconf import OmegaConf
 from scipy.spatial.transform import Rotation as R
 from typing import List,Tuple
@@ -16,6 +17,11 @@ from dexonomy.sim import MuJoCo_OptEnv, MuJoCo_OptCfg, HandCfg
 from dexonomy.qp.qp_single import ContactQP, ContactQPTorch
 from dexonomy.util.np_util import np_array32
 from dexonomy.util.file_util import load_scene_cfg, safe_wrapper
+from dexonomy.util.admm_mesh_query import (
+    create_admm_object_mesh_query,
+    mesh_query_runtime,
+    reset_worker_mesh_query_runtime,
+)
 
 def load_obj_trimesh(data: dict, legacy_api=False):
     if legacy_api:
@@ -406,9 +412,9 @@ class GraspFilter:
 
 def init_worker():
     OmegaConf.register_new_resolver("hydra", lambda *args: None, replace=True)
+    reset_worker_mesh_query_runtime()
 
-@safe_wrapper
-def _single_grasp(param):
+def _single_grasp_impl(param):
     input_path, cfg = param[0], param[1]
     if isinstance(cfg, dict):
         cfg = OmegaConf.create(cfg)
@@ -425,6 +431,8 @@ def _single_grasp(param):
             device = torch.device('cpu')
             logging.warning(f"Worker {os.getpid()}: CUDA not available, using CPU")
         torch.set_default_device(device)
+    else:
+        device = torch.device("cpu")
     grasp_path = input_path.replace(cfg.init_dir, cfg.grasp_dir)
     if cfg.legacy_api:
         parts = grasp_path.split('/')
@@ -437,7 +445,9 @@ def _single_grasp(param):
     grasp_cfg, pregrasp_cfg = cfg.op.grasp, cfg.op.pregrasp
     debug_path = grasp_path.replace(cfg.grasp_dir, cfg.debug_dir)
 
+    input_load_start = time.perf_counter()
     grasp_data = np.load(input_path, allow_pickle=True).item()
+    input_load_seconds = time.perf_counter() - input_load_start
     if cfg.legacy_api:
         key_map = {"evolution_num": "n_evo",
                   "hand_type": "hand_name",
@@ -494,7 +504,17 @@ def _single_grasp(param):
 
     # Generate grasp qpos
     hand_cbody, obj_cpn_w = grasp_data["hand_cbody"], grasp_data["obj_cpn_w"]
-    obj_mesh, obj_vert, obj_norm, obj_face = load_obj_trimesh(grasp_data, cfg.legacy_api)
+    mesh_query = create_admm_object_mesh_query(
+        grasp_data,
+        cfg.legacy_api,
+        grasp_cfg.mesh_query_backend,
+        grasp_cfg.mesh_cache_size,
+        device,
+        Path(cfg.log_dir) / "mesh_query_metrics",
+        lambda: load_obj_trimesh(grasp_data, cfg.legacy_api),
+    )
+    runtime = mesh_query_runtime()
+    runtime.add_time("input_load_seconds", input_load_seconds)
     hand_cpn_w = grasp_data["hand_cpn_w"]
     hand_cpn_b = sim_env.transform_cpn_w2b(hand_cbody, grasp_data["hand_cpn_w"])
     hand_meshes = create_hand_trimesh(sim_env)
@@ -505,6 +525,9 @@ def _single_grasp(param):
     lam = torch.zeros((NC, 3), requires_grad=False)
     cp_o.copy_(torch.from_numpy(obj_cpn_w[:, :3]))
     cp_h.copy_(torch.from_numpy(hand_cpn_w[:, :3]))
+    runtime.increment("h2d_transfer_count", 2)
+    runtime.record_dtype("cp_o_initial", cp_o)
+    runtime.record_dtype("cp_h", cp_h)
     lam.zero_()
     rho = grasp_cfg.rho_admm
     alpha = grasp_cfg.lr_obj
@@ -514,15 +537,21 @@ def _single_grasp(param):
         cp = torch.zeros((NC, 3), requires_grad=True)
         with torch.no_grad(): cp[:] = cp_o
         # ADMM step 1
-        _, _, tri_vert, tri_norm = get_closest_triangles(
-            obj_mesh, cp.detach().cpu().numpy(), obj_vert, obj_norm, obj_face
-        )
+        runtime.record_dtype("cp", cp)
+        _, _, tri_vert, tri_norm = mesh_query.query(cp.detach())
         for ii in range(grasp_cfg.step_obj):
             cp.grad = None
             _, cp_o, cn_o = point_to_triangle_simple(
                 cp, tri_vert, tri_norm
             )
             cn_o = - cn_o
+            runtime.record_dtype("cp_o_projected", cp_o)
+            runtime.record_dtype("qp_input_position", cp_o)
+            runtime.record_dtype("qp_input_normal", cn_o)
+            qp_start = time.perf_counter()
+            runtime.increment("d2h_transfer_count")
+            runtime.increment("h2d_transfer_count")
+            runtime.increment("cuda_sync_count")
             try:
                 res = qpsolver.solve(
                     cp_o,
@@ -536,6 +565,9 @@ def _single_grasp(param):
             except:
                 terminated = True
                 break
+            finally:
+                runtime.add_time("qp_seconds", time.perf_counter() - qp_start)
+            runtime.increment("h2d_transfer_count", 3)
             if grasp_cfg.square_res or cfg.hand_name == "shadow": # trick
                 res = res**2
             res.backward()
@@ -545,19 +577,29 @@ def _single_grasp(param):
                 # project grad to plane
                 cp.grad -= torch.sum(cp.grad * cn_o, dim=-1, keepdim=True) * cn_o
                 cp -= alpha * cp.grad
-                closest, _, tri_vert, tri_norm = get_closest_triangles(obj_mesh, cp.detach().cpu().numpy(), obj_vert, obj_norm, obj_face)
-                cp.copy_(torch.from_numpy(closest))
+                closest, _, tri_vert, tri_norm = mesh_query.query(cp.detach())
+                if isinstance(closest, np.ndarray):
+                    cp.copy_(torch.from_numpy(closest))
+                    runtime.increment("h2d_transfer_count")
+                else:
+                    cp.copy_(closest)
                 cp_o[:] = cp
         if terminated: break
         # ADMM step 2
         with torch.no_grad():
             cp = cp_o - lam
             if not grasp_cfg.fix_hand_local_cp:
+                runtime.increment("d2h_transfer_count")
+                runtime.increment("cuda_sync_count")
                 _, tmp = project_to_hand(cp.detach().cpu().numpy(), hand_cbody, sim_env, hand_meshes, hand_proxyes, "collision")
                 hand_cpn_b[:, :3] = tmp
         for ii in range(grasp_cfg.step_hand):
+            runtime.increment("d2h_transfer_count")
+            runtime.increment("cuda_sync_count")
+            mujoco_start = time.perf_counter()
             curr_diff = sim_env.apply_contact_forces_no_normal(hand_cbody, hand_cpn_b, cp.detach().cpu().numpy())
             sim_env.step_sim(grasp_cfg.substep)
+            runtime.add_time("mujoco_seconds", time.perf_counter() - mujoco_start)
             if ii == 0 or np.max(prev_diff - curr_diff) > 1e-4:
                 prev_diff = np.copy(curr_diff)
                 continue
@@ -567,6 +609,7 @@ def _single_grasp(param):
         with torch.no_grad():
             cpn_h = sim_env.transform_cpn_b2w(hand_cbody, hand_cpn_b)
             cp_h.copy_(torch.from_numpy(cpn_h[:, :3]))
+            runtime.increment("h2d_transfer_count")
             dist = (cp_h - cp_o)
             lam_norm = torch.linalg.norm(lam, dim=-1, keepdim=True)
             condition = lam_norm > 2e-2
@@ -647,12 +690,22 @@ def _single_grasp(param):
         pregrasp_qpos = np.stack(pregrasp_lst, axis=0)[::-n_interval]
         grasp_data["pregrasp_qpos"] = np_array32(pregrasp_qpos)
 
+    output_start = time.perf_counter()
     sim_env.save_debug(debug_path)
     os.makedirs(os.path.dirname(grasp_path), exist_ok=True)
     grasp_data["n_evo"] += 1
     np.save(grasp_path, grasp_data)
+    runtime.add_time("output_io_seconds", time.perf_counter() - output_start)
     logging.debug(f"save to {grasp_path}")
     return input_path
+
+
+@safe_wrapper
+def _single_grasp(param):
+    try:
+        return _single_grasp_impl(param)
+    finally:
+        mesh_query_runtime().flush()
 
 
 def operate_grasp_admm(cfg: dict):

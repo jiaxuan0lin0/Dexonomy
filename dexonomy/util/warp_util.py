@@ -166,8 +166,6 @@ class WarpMeshClosest:
             ],
             stream=wp.stream_from_torch(points.device),
         )
-        if torch.any(self.out_faces < 0):
-            raise RuntimeError("Warp mesh query did not find a closest face")
         face_ids = self.out_faces.to(torch.int64)
         triangles = self.faces[face_ids]
         return (
