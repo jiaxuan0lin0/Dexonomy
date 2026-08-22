@@ -68,7 +68,11 @@ command=(
     hostname
     echo "SLURM_JOB_ID=$SLURM_JOB_ID"
     echo "SLURM_JOB_NODELIST=${SLURM_JOB_NODELIST:-}"
+    echo "SLURM_CPU_BIND=${SLURM_CPU_BIND:-}"
+    echo "SLURM_MEM_BIND=${SLURM_MEM_BIND:-}"
     echo "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
+    taskset -pc $$
+    grep -E '^(Cpus_allowed_list|Mems_allowed_list):' /proc/self/status
     git rev-parse HEAD
     git status --short
     printf "command="
