@@ -143,7 +143,8 @@ elapsed=$((end_epoch - start_epoch))
 "$python_bin" benchmarks/summarize_mesh_query_metrics.py \
     "$run_root/log/grasp_admm_0/mesh_query_metrics" \
     --elapsed-seconds "$elapsed" \
-    --output "$artifact_dir/mesh-query-metrics.json"
+    --output "$artifact_dir/mesh-query-metrics.json" \
+    > "$artifact_dir/mesh-query-metrics-stdout.txt"
 {
     echo "status=$status"
     echo "process_per_gpu=$process_per_gpu"

@@ -166,7 +166,16 @@ class WorkerMeshQueryRuntime:
     def record_dtype(self, name: str, value) -> None:
         description = describe_tensor(value)
         samples = self.dtypes.setdefault(name, [])
-        if description not in samples:
+        signature = (
+            description["type"],
+            description["dtype"],
+            description["device"],
+        )
+        existing = {
+            (sample["type"], sample["dtype"], sample["device"])
+            for sample in samples
+        }
+        if signature not in existing:
             samples.append(description)
 
     def get_warp_entry(
@@ -340,6 +349,7 @@ def create_admm_object_mesh_query(
     runtime.record_dtype("vertices", entry.vertices)
     runtime.record_dtype("normals", entry.normals)
     runtime.record_dtype("faces", entry.faces)
+    runtime.record_dtype("faces", entry.warp_query.faces)
     return ADMMObjectMeshQuery(
         backend,
         entry.mesh,
