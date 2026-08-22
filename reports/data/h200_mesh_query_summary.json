@@ -1,5 +1,7 @@
 {
-  "status": "failed_numeric_gate",
+  "status": "superseded_cpu_reference_issue",
+  "superseded_by": "reports/h200_mesh_query_outlier_analysis.md",
+  "reference_warning": "The original brute-force path reused trimesh.triangles.closest_point and was not independent.",
   "slurm_job_id": "62186",
   "node": "crane7",
   "gpu": "NVIDIA H200 NVL",

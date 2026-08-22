@@ -1,6 +1,13 @@
 # H200 Warp object mesh query
 
-Status: **failed numerical gate; Trimesh remains the default backend**.
+Status: **superseded by FP64 outlier forensics**.
+
+> **Correction:** the brute-force check used for this initial report called
+> `trimesh.triangles.closest_point` internally and therefore was not an
+> independent reference. The independent implementation subsequently found
+> that the 0.102 mm maximum discrepancy comes from the Trimesh CPU reference,
+> while raw Warp and `warp_face_torch_refine` remain below the original gates.
+> See [h200_mesh_query_outlier_analysis.md](h200_mesh_query_outlier_analysis.md).
 
 ## Scope
 

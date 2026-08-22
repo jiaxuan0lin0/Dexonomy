@@ -84,6 +84,7 @@ def query_mesh_closest_no_sign(
     out_points: wp.array(dtype=wp.vec3),
     out_distances: wp.array(dtype=float),
     out_faces: wp.array(dtype=int),
+    out_barycentric: wp.array(dtype=wp.vec2),
 ):
     tid = wp.tid()
     point = points[tid]
@@ -93,6 +94,7 @@ def query_mesh_closest_no_sign(
         out_points[tid] = closest
         out_distances[tid] = wp.length(closest - point)
         out_faces[tid] = query.face
+        out_barycentric[tid] = wp.vec2(query.u, query.v)
     else:
         out_faces[tid] = -1
 
@@ -127,6 +129,9 @@ class WarpMeshClosest:
         self.out_points = torch.empty((0, 3), dtype=torch.float32, device=device)
         self.out_distances = torch.empty((0,), dtype=torch.float32, device=device)
         self.out_faces = torch.empty((0,), dtype=torch.int32, device=device)
+        self.out_barycentric = torch.empty(
+            (0, 2), dtype=torch.float32, device=device
+        )
 
     def query(self, points: torch.Tensor):
         if points.dtype != torch.float32 or points.device != self.device:
@@ -143,6 +148,9 @@ class WarpMeshClosest:
             self.out_faces = torch.empty(
                 count, dtype=torch.int32, device=self.device
             )
+            self.out_barycentric = torch.empty(
+                (count, 2), dtype=torch.float32, device=self.device
+            )
         wp.launch(
             kernel=query_mesh_closest_no_sign,
             dim=count,
@@ -154,6 +162,7 @@ class WarpMeshClosest:
                 wp.from_torch(self.out_points, dtype=wp.vec3),
                 wp.from_torch(self.out_distances, dtype=wp.float32),
                 wp.from_torch(self.out_faces, dtype=wp.int32),
+                wp.from_torch(self.out_barycentric, dtype=wp.vec2),
             ],
             stream=wp.stream_from_torch(points.device),
         )
@@ -167,6 +176,7 @@ class WarpMeshClosest:
             self.vertices[triangles],
             self.normals[triangles],
             face_ids,
+            self.out_barycentric,
         )
 
 

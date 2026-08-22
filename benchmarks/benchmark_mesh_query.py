@@ -119,9 +119,14 @@ def main() -> None:
         cpu_closest, cpu_distance, cpu_faces = trimesh.proximity.closest_point(
             mesh, points_np
         )
-        warp_closest, warp_distance, warp_triangles, warp_normals, warp_faces = (
-            warp_query.query(points)
-        )
+        (
+            warp_closest,
+            warp_distance,
+            warp_triangles,
+            warp_normals,
+            warp_faces,
+            _,
+        ) = warp_query.query(points)
         torch.cuda.synchronize()
         warp_closest_np = warp_closest.cpu().numpy()
         warp_distance_np = warp_distance.cpu().numpy()
