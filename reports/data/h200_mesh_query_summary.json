@@ -1,0 +1,31 @@
+{
+  "status": "failed_numeric_gate",
+  "slurm_job_id": "62186",
+  "node": "crane7",
+  "gpu": "NVIDIA H200 NVL",
+  "warp_version": "1.8.1",
+  "meshes": 8,
+  "points": 2136,
+  "cpu_trimesh_seconds_100_repeats": 3.7370148340123706,
+  "warp_seconds_100_repeats": 0.16993739386089146,
+  "microbenchmark_speedup": 21.990538686685063,
+  "closest_point_error_m": {
+    "p99": 0.000015776267822313883,
+    "max": 0.0001024639313915264
+  },
+  "distance_error_m": {
+    "p99": 0.000011698382901958039,
+    "max": 0.00010246216888433745
+  },
+  "normal_angle_error_degrees": {
+    "p99": 0.00003688716292122805,
+    "max": 0.966637360296744
+  },
+  "face_mismatch_count": 372,
+  "face_mismatch_rate": 0.17415730337078653,
+  "brute_force_checked_points": 388,
+  "cpu_error_vs_brute_force_m_max": 0.0,
+  "warp_error_vs_brute_force_m_p99": 0.00010166837876466812,
+  "warp_error_vs_brute_force_m_max": 0.0001024639313915264,
+  "warp_fp64_mesh_supported": false
+}

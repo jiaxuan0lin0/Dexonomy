@@ -77,6 +77,99 @@ def get_closest_point(
     return
 
 
+@wp.kernel
+def query_mesh_closest_no_sign(
+    points: wp.array(dtype=wp.vec3),
+    mesh_id: wp.uint64,
+    out_points: wp.array(dtype=wp.vec3),
+    out_distances: wp.array(dtype=float),
+    out_faces: wp.array(dtype=int),
+):
+    tid = wp.tid()
+    point = points[tid]
+    query = wp.mesh_query_point_no_sign(mesh_id, point, 100.0)
+    if query.result:
+        closest = wp.mesh_eval_position(mesh_id, query.face, query.u, query.v)
+        out_points[tid] = closest
+        out_distances[tid] = wp.length(closest - point)
+        out_faces[tid] = query.face
+    else:
+        out_faces[tid] = -1
+
+
+class WarpMeshClosest:
+    """Single-mesh FP32 Warp query with FP64 triangle gathers for ADMM."""
+
+    def __init__(
+        self,
+        mesh: trimesh.Trimesh,
+        vertices: torch.Tensor,
+        normals: torch.Tensor,
+        faces: torch.Tensor,
+        device: torch.device,
+    ):
+        self.device = device
+        self.wp_device = wp.torch.device_from_torch(device)
+        wp_vertices = wp.array(
+            np.asarray(mesh.vertices, dtype=np.float32),
+            dtype=wp.vec3,
+            device=self.wp_device,
+        )
+        wp_faces = wp.array(
+            np.asarray(mesh.faces, dtype=np.int32).reshape(-1),
+            dtype=wp.int32,
+            device=self.wp_device,
+        )
+        self.mesh = wp.Mesh(points=wp_vertices, indices=wp_faces)
+        self.vertices = vertices.to(device=device)
+        self.normals = normals.to(device=device)
+        self.faces = faces.to(device=device)
+        self.out_points = torch.empty((0, 3), dtype=torch.float32, device=device)
+        self.out_distances = torch.empty((0,), dtype=torch.float32, device=device)
+        self.out_faces = torch.empty((0,), dtype=torch.int32, device=device)
+
+    def query(self, points: torch.Tensor):
+        if points.dtype != torch.float32 or points.device != self.device:
+            raise ValueError(
+                f"Warp mesh query requires FP32 points on {self.device}, "
+                f"got {points.dtype} on {points.device}"
+            )
+        count = points.shape[0]
+        if self.out_points.shape[0] != count:
+            self.out_points = torch.empty_like(points)
+            self.out_distances = torch.empty(
+                count, dtype=torch.float32, device=self.device
+            )
+            self.out_faces = torch.empty(
+                count, dtype=torch.int32, device=self.device
+            )
+        wp.launch(
+            kernel=query_mesh_closest_no_sign,
+            dim=count,
+            inputs=[
+                wp.from_torch(points.contiguous(), dtype=wp.vec3),
+                self.mesh.id,
+            ],
+            outputs=[
+                wp.from_torch(self.out_points, dtype=wp.vec3),
+                wp.from_torch(self.out_distances, dtype=wp.float32),
+                wp.from_torch(self.out_faces, dtype=wp.int32),
+            ],
+            stream=wp.stream_from_torch(points.device),
+        )
+        if torch.any(self.out_faces < 0):
+            raise RuntimeError("Warp mesh query did not find a closest face")
+        face_ids = self.out_faces.to(torch.int64)
+        triangles = self.faces[face_ids]
+        return (
+            self.out_points,
+            self.out_distances,
+            self.vertices[triangles],
+            self.normals[triangles],
+            face_ids,
+        )
+
+
 class MeshQueryPoint(torch.autograd.Function):
 
     @staticmethod
