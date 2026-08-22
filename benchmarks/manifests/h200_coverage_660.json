@@ -1,0 +1,2686 @@
+{
+  "schema_version": 1,
+  "created_in_slurm_job": "62186",
+  "git_commit": "53c6b4d665c6d0d29e67923e3bc9358558634ce1",
+  "seed": 12,
+  "source_root_hint": "output_h200_fixed/source_coverage_sharpa/init_data",
+  "total_source_files": 660,
+  "selected_files": 660,
+  "template_counts": {
+    "10_Power_Disk": 20,
+    "11_Power_Sphere": 20,
+    "12_Precision_Disk": 20,
+    "13_Precision_Sphere": 20,
+    "14_Tripod": 20,
+    "15_Fixed_Hook": 20,
+    "16_Lateral": 20,
+    "17_Index_Finger_Extension": 20,
+    "18_Extensior_Type": 20,
+    "19_Distal": 20,
+    "1_Large_Diameter": 20,
+    "20_Writing_Tripod": 20,
+    "21_Tripod_Variation": 20,
+    "22_Parallel_Extension": 20,
+    "23_Adduction_Grip": 20,
+    "24_Tip_Pinch": 20,
+    "25_Lateral_Tripod": 20,
+    "26_Sphere_4_Finger": 20,
+    "27_Quadpod": 20,
+    "28_Sphere_3_Finger": 20,
+    "29_Stick": 20,
+    "2_Small_Diameter": 20,
+    "30_Palmar": 20,
+    "31_Ring": 20,
+    "32_Ventral": 20,
+    "33_Inferior_Pincer": 20,
+    "3_Medium_Wrap": 20,
+    "4_Adducted_Thumb": 20,
+    "5_Light_Tool": 20,
+    "6_Prismatic_4_Finger": 20,
+    "7_Prismatic_3_Finger": 20,
+    "8_Prismatic_2_Finger": 20,
+    "9_Palmar_Pinch": 20
+  },
+  "entries": [
+    {
+      "path": "10_Power_Disk/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "0fb2f3c9fc33d4d9ab85aaf2e56c1c9c7dc8386f3d6580c09f055d1f8130b143"
+    },
+    {
+      "path": "10_Power_Disk/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "66446a337a408c2ce07c9b0d705bf84e2bfef5beba4d6542b5b0b3d3a3eed6e3"
+    },
+    {
+      "path": "10_Power_Disk/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "5da1c1dc5f5018c234d55b61b63802cd5e1205500c00dfe5cb93364dc78f37b2"
+    },
+    {
+      "path": "10_Power_Disk/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "947b1339e1ede14f90ab99d609b7cce66a8c37225940130c12b379b820b691ed"
+    },
+    {
+      "path": "10_Power_Disk/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "ee7e701b1545b75d336edee921b04d532550517620cc702d1f67b4ea0983bb86"
+    },
+    {
+      "path": "10_Power_Disk/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "1aafadfc99b2196e05dd7d0ee41c5fcaff04214031764aaf4946473e77def8c5"
+    },
+    {
+      "path": "10_Power_Disk/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "165ecb1e428601fdcec7e681bfb97658af1f97f4163019be3ab99fa9807509a4"
+    },
+    {
+      "path": "10_Power_Disk/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "2e4a5bdb1a8f76c2337ca9e2d6d31ce86014d1f5fea9c51a520255b09634209e"
+    },
+    {
+      "path": "10_Power_Disk/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "f817752842ee4d7c3e3dd4fe74eab097c5746e5975781c54cfe5879f576623b7"
+    },
+    {
+      "path": "10_Power_Disk/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "5c15f727e04d1c07d532b254a10aa8ef999c2d0d031ec4d37107effe2bc93f16"
+    },
+    {
+      "path": "10_Power_Disk/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "3c25af38a04801594569f75d01d2e268b25b782f719c28497e4e3a4d37bef939"
+    },
+    {
+      "path": "10_Power_Disk/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "fc9b22e19f4e15b2317549af1a0b115a04468de7bdddd67b1683e6961a4a2810"
+    },
+    {
+      "path": "10_Power_Disk/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "dc7613d3eba40dd9a52453784dd3f04e4a267221d7e056d7816cf83f22f13314"
+    },
+    {
+      "path": "10_Power_Disk/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "5d17a8f87be9991dd758e284a4d7f2fef433dedde6c6e531abb58a5f950e1955"
+    },
+    {
+      "path": "10_Power_Disk/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "553aff1f7e56b76c70e8c8b892a5af1d5990150fdd7edbc1423f9b00d23009ad"
+    },
+    {
+      "path": "10_Power_Disk/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "8dcb51d65a2186667ff40b8d9788d46ac5b8e3596243d1145db64764c2cd498a"
+    },
+    {
+      "path": "10_Power_Disk/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "cf5aa64da879d33ae540776b887102da065ef7caccf08f38353d833cd967ad1d"
+    },
+    {
+      "path": "10_Power_Disk/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "ddefcaed3f01ca900150c515f53a4343e5af0d56fccc846281006d78c6f13a13"
+    },
+    {
+      "path": "10_Power_Disk/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "38452e2189bab657abf2121a2ed6fc6f377ccb3cf3569fd7995c6819d204505c"
+    },
+    {
+      "path": "10_Power_Disk/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "dec0756ed0b43c98dc50415e9dd22daa55009a63a123248e723c684f9c49937e"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "a54ab06640ab052b5f03649a94a0132ff47cf8574219296805300817de466702"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "b32f8a5f7522b398d14e0360c212e2f775a69f7e9fe06551b6ba41b67dab6e43"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "c80f79fc980af0760cd3133c713454a3210c30384aade11a2918820e4d7a7dce"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "d91a9fe92fcdf7292759263864303af57b48f5457e878b1645531da5a1705f02"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "a8c542dc7b53e528c049a1c56427cb6e54433773ccd0b1adb525f566ad0182d6"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "fa6dd4924c4f986938beb0babaa8e9eae558cf90014a7a24a82a29e094bdf27c"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "83f948550e3f79fdc826216e33cf43b847144f6987b02a55d55e652594aadcf8"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "c7a4a78111e617a3b347b1bfba552b816ecab8b8ad5db07c0218293efbc61ecd"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "dfb90b2ef5c9830c02852389cf5c1b6b77f58f856268631b130a01d4ff01fb1d"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "81a4b5cbeacb7716631b8a7c015e52882773a8f021734495ad8e7a0f3896c93c"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "902601da5fbe9283559410f02b064d6e8e5f73bb3bb50fbc4d7f3c0c1010e47d"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "76ef754b9bc8682854e2c222f10cad5c467e53d16fcbf7a027f18c8bd7523c0b"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "ea5e30c6cc0485a55799bb69193a2d8d0c9123e9bdf17a684202e63276260706"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "20235faa4f9732f1f65b80c7944ea4842fac375c2d3d602b3242ad6dc543e71b"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "436ec468d144c6f607d152710f2fb53a78d8555451876325202701d78d807a02"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "645ac3ce1f132f2783c62b724611002c9820b7c14118171c12b1d6ed38cdb86d"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "de93ca939f1a0fddc5d6f20c3c6447c0489af2f8917a8fda64be0a93d5d39570"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "48dfe623f29fc84e44b035ec777ce0896b7d946a6beee07790bf4dcd0ad374ef"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "d471085ca4f2a852d59bbb5c05b124d3f06089ff72b9b068e0e474944213869a"
+    },
+    {
+      "path": "11_Power_Sphere/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "457a41738731b11cb7c4f028747d3ce504b272da89af9da2e4b26d2a86096b9d"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "052e96f0beeea4bc6a71d5c4b974b80155fa01787f705fd868c8d3031f39672b"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "fa2c23ba33ce1982303596a516c887889b9e0828ca78ec98601ecb48a3e0dfc0"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "4a5c5ba2d5fa0b78063231b9567263868ae54f0252e3db4444de98d710f70bf0"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "b7733ded36977c89f678542cc9f35912b5f666366701772b99dc5b38c1650a58"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "8341a3141645637f8358088a8915782506b91bd368badaa5dbf61ad3fdbce903"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "a78efb08b4a8e3b47a2643ec575444a6b1d28727eee746ca06a77bc734b7296c"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "e712ce2edad079feba2efeefc00f4babb50a14d90ddbfa0c6757c982f32575bc"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "73bf5b5c7e0e99c94136c8c9d41ac11cd283c608f3544c78f38448f19b4c0e7f"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "c741e096eb637e7e83e8ebdf0a8ae1184ba12a29ed277d2ab410962508caef6f"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "6eeff0c70ab17c2d39ca209018425c50e84224fe1049a77af9c269a065b2c132"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "f7dfe5eab0658df5f1afa1d7ee259fc8b4804dae42e2296826d3e7519274e7f5"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "5c40625763ef49aa823a9eea0401e0a3eca78eefab7a4ee0f3899adbc44c0f52"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "2597199c04f9112b1623f0ba6eee45d702e526c73a371dffc0890493deb335f8"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "401445e9ccaed6abf4b29b281a47218c0108bfeeab2e4d989824fe1e5c0e52de"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "c64beadaef7a9ad057020847cbeda1eef455543ed052c1e3769d088394c4d92f"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "509bb54aa95d7b3d12f4564d066761985c667b83fc01e5ddbac7e6e684cb538f"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "83cb5d8b3899d5403be437b59881ee206d6de128652b97128dad6e2ed2498174"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "a6a8b545894e155f3f4d8dd792591d0be9c7e6a4ca0f74e79f5a67af56bdc78b"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "54d574cdc4bf5b24d9e5f1a27f958f6dd7c4ed056f0eb7cd369bafe550f05c0a"
+    },
+    {
+      "path": "12_Precision_Disk/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "7841e0480c25c4e0e4c725887eeb378b2cc251e7780c97cdd4974012c8a99dad"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "7b191cd36ed3fb666016066441f318c8a68dc4882e7c3ffa081f11ed43bc6359"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "20e2915daa4634bc8b0118336ff24a920c7d88f02da013a6101734d2ae682782"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "6e1565340f543ddbe8c03a7daba8494c96b16be593e577713b6309e966113aef"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "c3a37208533e49e86d0502d036492d852078f29e566dc6c0a264be4360259630"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "f9459698cedf06d1f7e027535507e58af441f1186c9910716787268163df8a25"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "d0e71e4c45a730839aab844bdceed35f20ffe4c6b64a269f275a7d94326203a7"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "29a44984f9c273ece274e681e69ec2e148704f3eda9301593aee77db0696eb8e"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "e680ba3a4af77ba26b3edf0da8b159401551115364f0a257d50a04029e8bcdc3"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "62c5d7106ee1777638286c350b9b8bb1239b798c3f21dd79f868d3356ed2ffdd"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "30dfed547d3ef8c5a427b1cfbc4a1412d5392ee113480ca9e950b356dba32799"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "9248f1b32ae0f709bb5c81805ab2a41f762390cc14baf35b9ee3f53729335ca4"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "ee59bdc768beabbec83080fc1664469b6c08dcfa3d3d51f9019568241066b8d7"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "5627f09dcc13120b66e6c2828024a5ad8b6f26565588aba6c8171d8a716c0f5f"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "682758a01826c1b52a1e9dd834bc22054cc6864b8e05e98004e4fbff8630fb17"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "505fa062ed2924044c0ceebdd6c808dfd2e7c517da3dbc0ee7e14eee9d3fcdd2"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "38f34ce61b67dcfaf9556c163fe11a44312391d8f263a0e88e885c21c9803c4d"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "a52e384b636631391880347f4cc0ee417af09e534a30d9acca098b2212fe7cd7"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "91ed407f0a7bcf0df6d94387cb99a30a77e5fe5cb7dafd8257b997fd56aa2839"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "781b99834a5112fc6f587a1647b6c0e303a3e72ac7b5d2d0041f7619e3e71757"
+    },
+    {
+      "path": "13_Precision_Sphere/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "eb1cc8b79db2caf09d848c6c935f5e2047f886bc4e0aa66a27a26ffaf5b06e9e"
+    },
+    {
+      "path": "14_Tripod/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "b89f46c2b34d8120e9eba0bece21663325d4694071561c4fed58bff3c936e3d6"
+    },
+    {
+      "path": "14_Tripod/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "82bbf5452329aaba3029c8f7a67663236e4daa689827562c576e1114fb6ae363"
+    },
+    {
+      "path": "14_Tripod/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "a5197c61f009ab7dbb6200a9a7db4c13d674b572d27fab8fa79c54996b594802"
+    },
+    {
+      "path": "14_Tripod/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "18e3675b7a7afd7f4af484befb0f6ab60596d12b8b7995788498abefe271a4b3"
+    },
+    {
+      "path": "14_Tripod/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "64d9d84fac4f130d6a011d5033a5b9bbe171fd297fa99184650d7e8f2aba51f5"
+    },
+    {
+      "path": "14_Tripod/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "79eda486b9d8a7f8bbf5cde465cda3c1b540cb24ad20b8dd56a5efa7ff0f1e01"
+    },
+    {
+      "path": "14_Tripod/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "6d106080c6b1b1dd84ce747d007352375fa25812b40a93aaa55b4637058d6a89"
+    },
+    {
+      "path": "14_Tripod/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "136654e3b87e5b09f3f84451e3375b02142d82cd76b7b5de77ca9a61ed0b8112"
+    },
+    {
+      "path": "14_Tripod/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "a883a0a5ae3827015292711d866f71acf3553e7383db566907a2b8b5dddccb57"
+    },
+    {
+      "path": "14_Tripod/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "85ab60cb81ce2ed1507f4df691818ee5e3320e5217692f98cca86230467a2d75"
+    },
+    {
+      "path": "14_Tripod/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "0ea6cf1c6969ad26a54204733b2c4e67e6fc84468222ccca9c8f08a6c779cb9b"
+    },
+    {
+      "path": "14_Tripod/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "d8f49d3352b3944604ab5a0fded44c9712291c51ff806e3f012e89a22dca7956"
+    },
+    {
+      "path": "14_Tripod/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "49449ad59eab7a0e8605832dfb6dfcb173af19ffaf000be49260b242747211de"
+    },
+    {
+      "path": "14_Tripod/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "567bd9709f05d16eef8835b927038f7974131a40447bc8b202444a33252e2cb2"
+    },
+    {
+      "path": "14_Tripod/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "e152258ff54c7dac3aab802b20af3fe4a9f40bedd00b371ee9ac3a649e4b7b33"
+    },
+    {
+      "path": "14_Tripod/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "e6e5fbb00ecff511a3ddc95fa4c8ef8145d14a4c58a07a486141d583aac27fe4"
+    },
+    {
+      "path": "14_Tripod/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "9059eb643340132d12e12a7de171b43de0fdb6afe9b4b061100a945498265feb"
+    },
+    {
+      "path": "14_Tripod/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "feaee7a1ed4132875070aeaba0523deb2724b40af79953ea5f7e279a0f7ef40d"
+    },
+    {
+      "path": "14_Tripod/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "b842f36ce87e0506ffbb23e8691d2d708c9405ce20964d13e61fd04ad341fb09"
+    },
+    {
+      "path": "14_Tripod/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "9bed9944b19b58508f0fedd4612dbb293a7aa4fc596da0496e67c76a10a991cc"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "0fd5bb15bc3bba09c7a1abaf0c74e3e6feffc41f56c17b2c6868c6bd6535007b"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "61d476c4c6b495b8ca0eb5e36bf22060e975c8d6155cd74017f801e42789c006"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "10a0fd05557f43c61ecbfe88c4c0a55c40d298a4c6a3926ce571f2740e9dc3c4"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "660bf2f1d9db551f6c7b2a60cfe702b6fef165e1ffb73114dc43cbe917f16b0d"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "d26e1b0f4b810c33820c22ceeb4d3761e8fef498d236cf3f70c5293b51f1a332"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "c3c543f93630de43c401880d5bc2d8ca720fd88c904ee7d686fbacc36850ab20"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "a6538fef2cbfa0cd54085ffc5d6243cbcd6b2f072ef45f5d4ceaff9ed5db1c90"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "da8e2288957e52838569b98f998f73b02564c6b62066e89a436ed811385e8df6"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "b9593c76994d4e887dac2c9729beb1a7bc34c54ac878cdf736b7cdd87005f784"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "0f31541a1d17c68f9874fcb723369d1c80d1bd3e57a8ed03cea3b09bdf0f17ff"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "6f4d944087a41cdaf3153284310ae466cd9e4263bee3a12a11441e3e26997aa1"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "ef3ba4f76f6038f07294e3fc163aaf00f972a47b09dc1f9d506ec9014b953c4e"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "e2a6d7222a0d34d755f3cf2b593485e1b5f97aa26024a5ca4359254876a4f12f"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "67c14aea55c2d8d9ec597b71e9a0710b5c9130298d7bd5b732b3873b947e6c56"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "3df858ac5282b88a425a2b8112edf9649b328731a4618359c2a9fedd0c8d9863"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "76753a4544afa2d9544dc6eeedbd61735fe1f40df181a59faf7447b76140f7e1"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "07232c5c4482a5156163e1903bb5c8872d961011fa597f0367b56cfaba38332d"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "424a701b9fb383e4dc5b93baf57b8b546b6c63dab75b6c3e102a6b494acc0364"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "6ad9b06c001cf9cfbeb20dbeadf436a717a9dee829f8a2280584834b4d729844"
+    },
+    {
+      "path": "15_Fixed_Hook/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "25dcd36d97b681c02a245cfcb27200a27ab6258cb141b31982ea1c56977bfad4"
+    },
+    {
+      "path": "16_Lateral/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "cac4c97435f7f61320abb1b95d3120378b558ded765d30120f900ec830335ffb"
+    },
+    {
+      "path": "16_Lateral/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "06e796a25eff8659cf53a4267956c948f5c3678de3f7df32da8b579d5d970e74"
+    },
+    {
+      "path": "16_Lateral/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "269c335cff14e499fc01c094411e13149507310a81d97f719c68c872a776bc16"
+    },
+    {
+      "path": "16_Lateral/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "aa3967d0bd8109c941888b58bca48c0e9d87615253944fd47a1046180eabefb8"
+    },
+    {
+      "path": "16_Lateral/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "4f58bbf341bc59e5d14bd1061eebb60a31fc419795ed97f72faa81ba9cfb0eba"
+    },
+    {
+      "path": "16_Lateral/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "284d3c2d3e022fbdc0dfa6dca636578d6d2a4a68c76b7b31e7965bddbd7887b2"
+    },
+    {
+      "path": "16_Lateral/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "7892592b118d9d6bcc23b1b177a7385fdec7ce17d653afc3ceab2822cb0a8950"
+    },
+    {
+      "path": "16_Lateral/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "166eea81693004050ebd32da3cc5608ad7cb16b0a1b71ca5daaec1927db2dfbc"
+    },
+    {
+      "path": "16_Lateral/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "a201e4b8caa124641e92607ec5e7aa5261e68b8052afa12ead481a303c569497"
+    },
+    {
+      "path": "16_Lateral/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "377afcd4e84688f0d90c27b325eb7b9f11faf3def704233764a2e28bf7adc51a"
+    },
+    {
+      "path": "16_Lateral/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "08d55a6ffd56a4dd0ec4df7a057661d9aefa1699b86973cdfdd105d43fa0fcba"
+    },
+    {
+      "path": "16_Lateral/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "df4e51d6671016dd23cf4024a77be941b5143645e0e28d8fead8478210b25ebd"
+    },
+    {
+      "path": "16_Lateral/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "eff595299e1d5bb414f5b50d18e502704803bfb1fc6c6be25035c3bede817d8a"
+    },
+    {
+      "path": "16_Lateral/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "2ac0cd859c2cca7125341969f193af392091c69bfc8d3405ce84d08fc3fca810"
+    },
+    {
+      "path": "16_Lateral/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "04fe9ed40ca3ae70e0e18f553b45973e7aced81f9d377de5b09cc41462c1226a"
+    },
+    {
+      "path": "16_Lateral/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "d9c1448dbdd1fee319b83eed96ea7859038f28fb9c55a1062c295a28e442b286"
+    },
+    {
+      "path": "16_Lateral/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "0ee43b179479ed67b0149b8baff599cda83117ce2ab0e22fce74786088c9af18"
+    },
+    {
+      "path": "16_Lateral/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "b0447d3ea9ece4343ae9ab9cc943f9b078286e78ca23bf4001e90cb1859717a7"
+    },
+    {
+      "path": "16_Lateral/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "a06409dad8d1ef458e1c397a10b4a5ae85f0f0cb4f3ed49dc4a5b09b6c5bf237"
+    },
+    {
+      "path": "16_Lateral/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "84d6b0672e30d7974ddc1cb80ee68007e86922a2cf4a98c0ddc1d724109df4de"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "81549e2a09b4b67b7eb95ec21a09b46e7f0c94da807da9c97f5c7ea50ce2d3ca"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "1de9ef3fbc2cb8dacdef300b6e0377d3adb39cbdcedc80e1dcefa217dcb4dffb"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "2565d5e4dde1eb0302a2d55c08a30b9422012daf0e3bc6e5a8a97826df9cfd2d"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "23419eddf2e3789bdceb839d4511db5df00dd0b13f7737e60d48f890643b925c"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "7300ec08fa92de87d22d6c9a034ba8d1d48c27397c4454cc481f9e4fcf1f4b6f"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "46611123d53391f5d75ef028371106f3249215766bf5f0c80451b116895a49cd"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "1d7db71e696dc8ab82990ad0fd00a052451f1ffdeb48289b8052001fe17b9fba"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "5388e1fc0da36caad4f28c6dd8fed3586cac67a9bf7b04a355bd1898a4b5b4f6"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "561bea0be0b1cf5b4d9badb67eb13bcfbc7b04c264dfda884e22f4b232ed53a8"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "c8be95e096cb2ba16fca169404a2588cc49aab9410b532f681e879c5a5d1e359"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "dbd64d77d3fe078253f78b58155db5d37f5d92f7265dfc69d50b447badbaf5c7"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "da88469df54e165f26c6e12a13d18687cfd6a1b8ff05d0116c1e90be48bd2947"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "1db704b34cc85cabfc2920affe30dc9c787c7d4307b4fea38cd5684447215904"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "e512f7361241b2cc5280787157dc50f2d53ea5b8f7e3a90d097d29d915aaecaa"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "b219463a8aad17ebc082589383a354187c3b4a4ec5beb17137cab2b5debc5c50"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "d6ac79a17ccd74e99f628592dfe37f745d1f204def1a674dd400f9fa4c86a4a6"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "69be1b11eced8a6a4667534122f254a9afb5eb32d4875e7b354770ef16349245"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "cf078100682088b5073851431462be926561fe68ca98f6c9779312b60b560d6c"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "e9210162e9f415c68864d780d408ca1bc8a0baa52ee04e63d648f5ed231b71ce"
+    },
+    {
+      "path": "17_Index_Finger_Extension/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "0f51a5b68bd71c0b59d7960209b587eb281135d8013d3d4def25d852497b17f6"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "662f22e636a3d5c2e227e3ed393dd1b68f3e23d047210235bcaf1b15b6a21f5b"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "91880f784b6f01d1f55afc617ce554e24f91ae05597be792a1a398ee4c84314a"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "e9322c48bc95872b01a39796b0a6ceb02b0e17d9d498deca0aec4d2dae5a8cd0"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "e3872d7f5e13f281628f5a39d246269bdcc10f7af5f00e13618a28972545c943"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "47fa28f897a8a5f0b90c64f32150cbc2e29a704059f3db7ab5c6d2ae071f6992"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "903087f5a99a036e8764b26984902e4cfbfa3e080a941cb9677e82504a7f105e"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "8a89880a295e28679d93a48313b71e3338e5039ee367aa06f07576fb0ec3866f"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "b3da204d465fc7f92ba69d78d4f8be0f346ab1e3c6e5f84db9f3722e4a9e8230"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "fa34d00cae801b121f2159cedc0e1dc0741e4da31511bfbceb477351197f83ce"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "e764d7dd0801f5f3626682deda4d3354c9208c277db162eeabbb5f4b6ab59419"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "111d48d2585730f6e726bb3a2fc1432618c251fff3415248caeae338bed7b5c7"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "c974c6eb791410eeff9127ec863abb77092495e82eba237a6811c7822daa8ba2"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "6fd92e6be8ea4d960856b50b328eb6a0e5b5b21bb866d788d35b9c4a6ba6f219"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "c656abfb044bd9220f0b90516fec831bc4945dbfd504a606a4ee39c32dbab00b"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "31d378119e2f674e031116948c80f14b3af487058b0c99a4c65852bf047f7252"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "4db134580dcbce3bee215ee0df68c3beb34a570d170541a949970559006472bd"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "1d250c4d097f78742a3fe2aef4648e015108072c75e163b842bd7fdaeb850908"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "42f0ed27b953567ced9dee715508152de77c4e5acf66f120dee413e6026d9e53"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "aa15d9140fbdde3b9eee02f813ece05acf488fc5e97960319d207813134a65a3"
+    },
+    {
+      "path": "18_Extensior_Type/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "91d1916b729cb47aeb2f5921195cdca6690ba33e45f5bab359f9bef98342f941"
+    },
+    {
+      "path": "19_Distal/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "ce21a8778bf7021316a35adc85b422f71c65e453c67691481463261200bd8630"
+    },
+    {
+      "path": "19_Distal/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "fa6a045254f2a528d78b128223177c258d0ebae6c3db806baa2381c9f86c1a80"
+    },
+    {
+      "path": "19_Distal/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "f14cff54ccc790daa75d2ebb532c8e178d5ed194be21c4e90309d5e7049e63c9"
+    },
+    {
+      "path": "19_Distal/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "eef2f9f1ebaa006a5f5965e0d634c01e9b6a226f3c75c3240dc5c7a5831e0b74"
+    },
+    {
+      "path": "19_Distal/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "b5723ce593665971267f9ec90032c0f3f115a4186a26e59980511ff001275e2d"
+    },
+    {
+      "path": "19_Distal/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "89b97432c34573bdb7ab413152779f0e2769304ce40f5dd129fab0ceb775e42d"
+    },
+    {
+      "path": "19_Distal/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "f98dd9e4a121e293bcd372a1557f9aa7ae482bd55367827daacab76122614852"
+    },
+    {
+      "path": "19_Distal/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "390bdd585824b219d60a865e829dbcbf8cef552021e25b1458e86fe4b199d76a"
+    },
+    {
+      "path": "19_Distal/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "3f79d306eea573fc863d80c5c02a92b96cd2bf2a210ff3c703cce67278ce1306"
+    },
+    {
+      "path": "19_Distal/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "83bfabcdfdce7c27e987f50a7ca58d6c83e2c36026d32a1e8def824fbe424e37"
+    },
+    {
+      "path": "19_Distal/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "6ed0604a5c555c6987f3e4584dc69b13bb1ffd13671c24a6b6bb5599991e4f41"
+    },
+    {
+      "path": "19_Distal/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "00a5ee10a5d3e837ecb6d3c0616a2bf18843297b5188ae2b90a7cc9ff6913d74"
+    },
+    {
+      "path": "19_Distal/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "e9f8e9b77a6286145d52803359a482631fe32220658d5c6285e86cb8518505d8"
+    },
+    {
+      "path": "19_Distal/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "bbd2bd220a509af83a9e8a16205070274ccb359e02ef7307b639d2225c2232d7"
+    },
+    {
+      "path": "19_Distal/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "115287af90ee2aede9f1113819d8e3aeef1c9855542460c00995985e9b947c23"
+    },
+    {
+      "path": "19_Distal/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "3325efc971c2aaed5d649bdf91ec202ae9b1b8562f53f1bd007c73042e4fa1a5"
+    },
+    {
+      "path": "19_Distal/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "bf38a0e622d2220e7118b851edd3c4b76a494dd66d4a14e069421412efeb9c6b"
+    },
+    {
+      "path": "19_Distal/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "31bf018b209305ee795a80af2195a452d02151cc24bb70714feec876e2fb4c45"
+    },
+    {
+      "path": "19_Distal/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "cfd20e7cd5de47040228cf9ffbc41063b363fb21ece40c642eab14eb1adb13ea"
+    },
+    {
+      "path": "19_Distal/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "6e10820e674d5619ce12a838d7f8d2df7d29f513e01cdedc73ac6744b2cecd28"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "98f6438f5752c6a2a85ea0defb89cec5ca4c7f001ecbdcf25b55af5fcf2af087"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "aa4b4df3faecffb3c56acbd90c92b738bf35ce5613d0fad30f495b8e0246f8ec"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "20be9cbd0c04d51124e40dadc17f6d67ef627321e1779e07ec05b9b6c3279b1f"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "1292ec57e8ef90b495944b17a8d98f18eb0b1590737b9c1c610f77d8461c5be0"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "51e802b4ad64e9e55175723a8fb5febf6fe624b68b2e03bcb2ea854d6ae33894"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "db03b99a942cf7c6c62baad5829bf82e719cb619e97cdd41f4c88c9a85416cee"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "3e06e98df62af6634304a04bbf25f248e09d3fd6be0939c1a698b6262911b9ed"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "beb41ecdfe45d7026f9935f41225609a0a9652e08f89c1dc16174aff84b0d4b1"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "37ec1130067f42620f4f2557f5c04bd170a5924dcaec3d87b7e75cff5c41dc49"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "cdbf9d76a70a13f17049e0726602b5e34baf45c6bffdc1d7644341918494b43f"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "854154c7e8946e61fcca832a3324ee652a7400d3be3d85bd969160c793b43562"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "17a20f1068d1c681f20bbc96c9df65859dc3d2acdeb4fa4e05535f305d88abec"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "20ca2836135a7ad3faf4d438250df163085421b053af170a000513e23108d6ca"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "6b143cff23c61aa8fcc5d15e9f3b3894fd58f0d406aad30f08a5042f68a5f12b"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "0f2fa1ce582eae59e527c0e0d57d776a21e223b20dfd405f1974e16e7dc4685d"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "173f26eb17d40c412335b6c0e4e739ea36e8811ae26fb63284db67d9d45fcaac"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "483047476f987fc1b8105d181226dbe56f1397251d4e43c58a1136999c62caef"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "ecbe1b4cdd0176cd966f8a388bb3e0637dddea6ceaf1cd9ac1039321ef2407d9"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "b585c8e76f8e7bce84722d948526f140bc1c666b5f5109f5df1e485f948a9e9f"
+    },
+    {
+      "path": "1_Large_Diameter/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "32440b5766058e45d3610bde785f824aeaa5d25224e6c7f1b6f3d0040e5d73cb"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "a7af10a2fd326de7b01e4c93a9713e0d5f22541d4fe1e71608745cff0d815cdb"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "ad7672f52ce4626c2495e303ffa9427f648387f961cd72c42bf5fe923102201e"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "9d3412f2423b9daac4e9fd12886e96255fdfa6f79eeda9b089594bdf42a8b2f9"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "bf7fb9972f7b046b6bc38cdf87a48e91d49b04d230bcaed37d38c5051da04aee"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "c1d7823acc8ee33c2cf6cfdd080126d65f44947012c8b50b5e4b734fb570cfb1"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "594129bb486757cd2a247623bc919f22760c71e91d238f955fdb4f685adeb17d"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "83af25c2138d3f0e3d325245e9c6fa3c7e2d460adb495b1f3bbfae8e84c20569"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "4ad8baaf70ec37dd934bfc200e659ca596fc94344797313fa6081224479c21f3"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "cf53f9895e2843d577b2a847c351f984050e435b11da7cb2274ba488486dc608"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "4c9de388b7ef10523585f566e49d8e7e12136afbedb2b9a125b86a8c322475fb"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "18c3795b45a19e2e6beb47df1391b498e71caf9dac2620771d19498c2717ae3a"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "a7fe43292161d3aab9c320eebed112b8c0439b964935302c6a660f9896a9f7a4"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "2d709d3fb8697b5f7a535b4a7743f203e12b084d53f1e72981097682219982f1"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "5af85818a261f04112be793bd2b070223fda938e3036b36e75e31ff2206ecd28"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "43aa46a21cc92739fc96c1c8a982a2ceb3163417275812e440a252eca0a1c789"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "2a968ca700053c2a65dcbbba19e485549ae78bd2725ff11da8c105b032407d06"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "49347c6280aab59859b2ce054a35962b79ac62bb0787676f64d466a342b1e858"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "9245cc2a68e985c2600d102726a539c60c8fa45e63ea3202d175760ce7c3f780"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "218099d23e8be9f6eb656c18db2b1b1f6c4b44813aa4ba12218ed4a8b19be710"
+    },
+    {
+      "path": "20_Writing_Tripod/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "6a666c4c5a5dcdaa9a50f022338f608264f418c3258fb6353dec78020c0be801"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "e86ae3196b11ca69703db3ef13aba97f57f226da26da780f8841960ff74574d1"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "c87803f914e654428e3004511000d572b5a408be9b67d7a968a8c27a75ab22bb"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "6159efc98b09f97fa560fd76b55603355c02ecfe6d5460a18475bf95f23e0974"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "829adbfd3cf2f38185b177d33529b619cbb5f12bb21d2e16490774b157bdbde2"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "b8621df8f01a44ad4a0e1bf5f1150ed98cee132ace3eaf23eeb12a6494a54141"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "07f5fec7e87849873db540664b647a0b54795202857902b58856753bd6349729"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "a400f7ccd92270063ee360c5bba26f33fc3ab822f0ef657e30205476eba0ee27"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "18fc586c0899cf8405178f68814e7b2c201592319f5be21ef9c1d9c40063c180"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "45a99a3dd4a82a82a63fa5cbe70ca3fc8e3436cbde6df441af8583ee4d793d3d"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "c27200ee53ebaad885ebe22e1de8c19d46112c525f9062c1b2dd02e4b5d8b6a6"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "75a0e70973b0a2a24b695776ec9d9e44716ff6164f42408025fbec3d65c0ccb9"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "c51ef6bcb158060f38cd7d9ed957373a3ad0bee568105cef27e3a579545361d5"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "5128dcffd339cb0027ab9167e65c10b549fa73ecfaf28bdf5ca6e9e7d201f10d"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "316949fd53901a31be6eb8db43f801ee1e442537d6b462d3d140955231646fc8"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "33817dc976db7f3af3681dc10ed4e3d31d7f8488ddfb24f4d3828738518eab2e"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "2acb2a516592c4104389b8341291399311ab7ded7416582f874ef447a01bd347"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "b8d16abb374f18e75a518c3ab159bb94a68e1c242985068dd4b84f602644650a"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "1f66224e3ff44a3c64ab68344e9ac16cb64b52fde78a4cfb2d8e03bf07ae5c49"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "14f4e92b02ddd82fcfb1b6e8648b2fa8d5ae10a1f187ecf9eff7a6212b745280"
+    },
+    {
+      "path": "21_Tripod_Variation/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "1c407ada8fc2fed8ae0b49085215afbd676d0677292535569c3a93664fb96b76"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "c23f1c6b84363b958fc71258a14086395ed870cd48b964b5bcc0f53b6145ffab"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "33e2acc160be5cad1165e3a828ecb698f736f822d2a3b935eda90d77bfbbf9c6"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "16e4571aa2954a3180fbc4f78a5ea9f26fd288677b6ab1a466af4d7b6af5344b"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "c1f37f7344fbe581b9e088d0babada31c924211260d6d1017186088e89bd634e"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "cb25e39580d44ec3bd5cbf004d8d7c591c005635bd21b6f7a560d1cbd265d76b"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "ddd79f360665b961c41077feaadf55a786cda31082200fd40f7079c278bb6992"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "0003a0e2074d415462ee26533c8208215515a8e35c73b213d0c5dcbcc815a8d1"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "937f102cd97283d42878f427d7a1c20694207fcbbb59d7b7a3dc270958de5b8d"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "9ce8b027ed88772666d0472e59cb6d2e1eef231283b172914ed1c2dad2e8d46c"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "02f8beea061c44ba2eef175eadd28eaa8835d6ad291d418836ee4eb32f578354"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "d37ef6d1bb36bda52e3aad1323acc351f59f0c6bbb0227de7cb92601ca6f1e43"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "49d9ab5cb6cb414c9a995f2bb0ee0fd8a7e9eb8097841329098615ec3eac5502"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "ba6388758674c1f7de4503dd09d9c24953e549a9daf58e5d46132999d5e8771d"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "ae14bf364142ff968c7514b1cfff1939ce8a708346fa69778940169daaef74a3"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "a46dc95f553c4a1b9062c22143e8e5fccb2a855f997fe7882838201b26395839"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "2a549eae1498318978092bfcacb88c85d395a5482cdb43ab33828eece071f27e"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "398becdf6b18bffc96475d531b573e758d20599bf858b8d2f5fa5bffa32c3acd"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "78f7c1930f8859bb4c45dbc05daf4989b192afbdc12aa226ca483d0d8683d879"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "8863a1c2520f04f6b66682f20a87d5c64986efbe97f6cda2a06476e08906763e"
+    },
+    {
+      "path": "22_Parallel_Extension/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "8f37bab0c512beaf2f3a71cec6a2f445ac45145d251ade93fcfec8b1b94d0896"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "97359dadfb0bfa3de31c2f2022f28f265abee0ba1dc848ca580685f48dd0ed8b"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "c11821b6c16a808149d966aa0becce29d4c56ccdf9c47a2d87891ccd6aabc2bb"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "b425082389f4aa1d57f1723db67e7267f271c69a0b59f75f7b6ce7e955034cb9"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "1c85c1e203cf373b538be10648cea880544bd2f59924272a33fe93803c6b00db"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "913390076743801bfbf0e03c201d95261bb52d99fa3a94b12a710dc225100c97"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "d4cdce34fbe4f42200b9e8bd2f8da1b223e3faabfa397d04fdfac2546f582e2d"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "53783a7a487667843827c7ec83c252e427c898c73cc9ab10d2d8bc657ec54672"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "20e0b134816f7755ced6318bf2e04802b9d9fa273466d2f07997205f1e9a3404"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "025e3b079d419d25d1ebadca77a7c1a9ae8a75f1cae04ab188d0706cac1b3ebd"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "2575100f22d03f198d92387b2e410089907d590b15f94e9bf833f89c1de773c5"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "445b9dcc6031b6a07eaecf4ac8b917663476d83649cc70c54a253f81a7858372"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "f5ff67bb4c5c4e8e7f412455f33a20fb56b98182a6f3a84be8a9df0506d8c14e"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "5606c7f4da11225dcc7e04a9f3fc49257798d1a02bb7693c15a69e46ee2ccf92"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "58e25a55cba525f5a7ccbd82f784c58914cdf3678d9537117b55e91c28d7e947"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "51b9226a2ce908a520d4606a7d1d83e6bc6ecb60565951d821227d52c3c18b64"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "0a3d6121844f6e93b754ffe67ac2b03c3567c2a17634c4f361fe0fe243d06e33"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "da57257ff3ff240459076149a1baf39dd65367fde9bf320c5485f7cedc26a720"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "48b7d5f1b0f200fb2e8ddecf650dac7edb92799861819736db9db6e9e1b8dfe3"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "495801fc91e80332a16049c5dee41f7f7146e1a0449b119c89a97528370722ea"
+    },
+    {
+      "path": "23_Adduction_Grip/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "07d345ecece6257705b5f9d639354e19d52fd41b5d8b1ae9c389dd63172f9151"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "5af0fe49de30001faec037394deee7f69a77b964d9a033c72c916e03df9d0bfb"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "bf1a2d4cfc047f5a65c0ef20e2b76e4e11121ff2e4f02e824313cf2d26ef306d"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "1ab9d0d09548ae8b29106a6cd0c3497e6ee73691870b23dd895ceacc64c20ef4"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "b01254c08d4bb939ff3fb3982fe5b060e72d246c2873d3bb5271ee4e96c6c817"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "db34526b8db1fd9b39314f11467e75d9f64c8b3f6b9dca68ff25ce91ab09c021"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "79d4bac1364fe376e2fe29eb7025dffda3381b18b2e5b0c0972c6ee0abc0c49d"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "eeb29829ee6cbd7456319319db78cabfa45e89992e2d9a1e5cdc5768140ffac3"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "227c576b367147d50664555c3aa519637e5539e69cb010b2b75a8b4b17a6ae50"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "3b08e2fa46a781d128e6165de0851598fd94db0138df841bd0a29b88e207fb75"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "97dee310ddd77d721e337f283c5089cb334fb040d9fb25165d1692068d5500c6"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "01687c166a8cd9ea4219a1809dd69d17a15797c4bfb2dbfa2d74b43f279a6d44"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "ef62b99e2236ac4f379fd6dd2a2447607ff22c9f24993ddba96c0a1623262fd5"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "7a5cf848ecdfd1db459e6f425c744646f74641d7dad8d7bba23aefc4a8b01580"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "a1e8b2c6104cbf4dc940539576b56edde45994a9dc53b907f1d097d29d52b5f4"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "b2ee44044358c72129229c2c9ca4c24db69672a2c34560f850a9ab90fc7e173f"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "043a6476d4f16f8614f09a210022432a585e2e55994bdfb16642c65fbc0f2fe7"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "9d49c7a2cd4352834efb45068bd3f73ac671d16b24edfbbac3ebb43adbda7a05"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "7b51f198b0e093aebf7e02711b44c5f3900cf9c4dc177ba61f59231e5d1b7298"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "7d980e09222f7ff58de185d04d828d20097ea809480f02737f263e6e1fcd4a65"
+    },
+    {
+      "path": "24_Tip_Pinch/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "8711a63f9f537f8372afc982c891fc505c924f1cfb22e2d9fcded2d1d0d99efd"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "2e71142ce5ba7c45a60385310ce5801f5ed00bfdcf40e986a61d81b756e67af9"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "670e840ac7c082d6fb966ac202c8a2fd0578d7bcdb5aee550df02502bf4d7950"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "9772a70f26fd366efa41e15b086b3f79fc9a82f50a55fad8ae96474cdabd29a2"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "6325ee3f0a65f70aa627d7afd89339cc1f8adda5d372fdec96dd7e7bb253cd48"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "f545ab47ce8d87df2bd9d3a1507ba8adcddd2f9d5c26c496c734a904b6849482"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "891d571216771135408b7dddc9a697d134e0b99394ef2f349f10bb92ed437e86"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "1f9fbc3031e553f25e7fff9c44e9f5ac3d44a4e84d39c671b4357e18de4f7131"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "4f59857685e4192b198b3514d2d25a5df244e7b2ce6d837e5b6b210c92837aff"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "1c54c5a56fc5ae3c366b41acbb83ae5c03978188db8d80ec8c1cc23b896ef981"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "6ff9a18d8d3376a7ce4cd2de3e7f4beb389e07027aebed4e1f27478072b81ff5"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "2f08ba90701f027fac73ecf9c409004c6b5137da12b9e4f991aa60c7ccf9ce14"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "4484fb7323fcb22d4b822b4897154891b3d921e1504bbe405f8a20c645e65c8b"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "56eeb8c5f889c13d303a0ba074447a56fa049b1cf2477ef67bd3fcad2abd1ba8"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "0433ceec45b790974ebfaa02d7583f6fd166cd987a3367d1adb1820d09ce6fc3"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "cd71a5a9ca51813d7dacd960e006b13d44dacd2d3197e5b7697bc54297c0e4e1"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "bd92fc512a7e8f9cacdad2851b640badd5a077757681be6da37ca112550e43a7"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "bfd6e521ac3af68ffe31ed838c2c6b475f7b5728cad5543e2b62480f5ba5c67b"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "98a27652243e2ebcf252cd6b87b1949949ac7c9343a5241ceebebfdc8c7c824b"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "6a6dec44bbc1c8ba543261605e0271b74108b5e7614443937c2e7e6a0226a7e3"
+    },
+    {
+      "path": "25_Lateral_Tripod/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "f9ef1c1e8626a9496131846c14353b03813e4fff9cffbf42f7b5efbf75fd8b7f"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "3a0a503878c20da59022490d089e6af0d9517b7600c6c777db91f40c689ca51c"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "b74c3232172f55966146b73d552f024974b634091498190421e7a0c863efb4de"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "f397eccfe5ffdf1d60573b08f884061ce9632c58bc409dbda7dce6bd102da99b"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "44b3afa1fb99a2b003167dcb161c443ad955bf57b7122930e3c91cb96c8c7d12"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "a55dbca27514ad7a5b1110f8275c1e3b17bf0305e5724c1d9cc0e2f4d5ae7a1e"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "2221688a424884904949f60c2edf21ea135e45ebd9e17494a4aee1378eb42aa0"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "be0f844e0172062e7c8ad1264ecc5ee948bc89846876452e0b76f220884925ad"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "6c2ea935f9aa93b5c94d5e1802a97b84f2f766e0a8c156f1e7eebaf0fe2c4c4b"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "46711458c7d2a74c5f5bfa2d0cff7e1ee0aa0fb2a6de1821a6a0f99f24a2b010"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "a03163135cbdd88b9c1e40fda5e88aeb9977ec349f63826c8be4de081e8c0f46"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "f3412441b7690692d3f6805e3f8260c5594573ca038631ce064f4307c55cd20c"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "3090f30edb19e962c991f69394c2cae3adf5453a238b6879e42809faa91c06ce"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "a6456e24d227d116a3a7c2890b31056d11f1339ecf1a380c299377b227e34190"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "320529896fcb0b360968f242ed857a5c885f9b89e611adc2a1ab61ee395fb0e7"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "4b4b4694faee0fa56f7469c5f6072dce89052a72c96e5cf6ce4ed61a970c7f85"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "4ae4c5f4c9d1bcad36be8f6ee5a6e989972798d4a2fd506163425bc8d2f8b29d"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "2cc2d5a80353d5198fe0e845819981d3c36505822c6dbcea7cb0e96d044cfb65"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "0610131b7f7f68af2f7ac9754fd65762a490c0e4d7e66b36877f1d5403e60b03"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "62f418927776e079f34a3c5b92abed4a9b51afaaefa8566d7c69a1aded2f76d7"
+    },
+    {
+      "path": "26_Sphere_4_Finger/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "8bfc3795d6b69e44947b985acd4247f43d8be40f2025c7507825e76055c486b6"
+    },
+    {
+      "path": "27_Quadpod/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "053546ebba17cad528ca7574a90e0deaeb864b69a1e8845410f37ec925154586"
+    },
+    {
+      "path": "27_Quadpod/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "e6575c38dd57a8cc7ab3ee9fa6d3e0decefcb2aad412b92ec1339fa37a844fcc"
+    },
+    {
+      "path": "27_Quadpod/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "59e39747fcc352d527fed0cd8e81382deff002f2a2609048e422f4f70c4de012"
+    },
+    {
+      "path": "27_Quadpod/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "d29d1c1820ebfae5f25d39d518c351c1a016ae2e156a04ba5c7221a1bd595982"
+    },
+    {
+      "path": "27_Quadpod/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "c935133b058e54aee3d99b80e89889b327a7895c104d004cd6131863adfdf6ad"
+    },
+    {
+      "path": "27_Quadpod/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "a266c31c4d72e3a0f132362dcec16222ada15421107ee4f3455e4bb3b081686b"
+    },
+    {
+      "path": "27_Quadpod/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "3467264e0bc15569e5c93e34aa36612b3eeb06f0e70f9ee7a27773f2ab87ce50"
+    },
+    {
+      "path": "27_Quadpod/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "a48761b30709da64f56187e95ef3b142a0a1021b03fc193c6f571fd500485db7"
+    },
+    {
+      "path": "27_Quadpod/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "a6e8a333868e47440f9b0c7d1d692832776736d129650137670a2afe9b87cda0"
+    },
+    {
+      "path": "27_Quadpod/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "be252a37b8a72c52ae5f441927331558d4c28dff2462cfbef9e4f13e98f85a81"
+    },
+    {
+      "path": "27_Quadpod/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "ab5382314d995e5b80239d6f1b441501f5345f020699a986c8e9d36eb83465df"
+    },
+    {
+      "path": "27_Quadpod/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "500610f1dd72ad7df48af69febbbd193f4557e282147991de0609a169d8988b9"
+    },
+    {
+      "path": "27_Quadpod/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "0768c0dcb9ac738f54ca4c506be258a0ed99f322e66ec2cc75dd65b477824284"
+    },
+    {
+      "path": "27_Quadpod/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "c2630a66852601fdb0ba8161506f0afc06a73db22cba39e497f95e5eae73bf65"
+    },
+    {
+      "path": "27_Quadpod/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "9059394890b7696cc2626ffe21b421c1f568dc7194a4bd8788fc3501aa666d87"
+    },
+    {
+      "path": "27_Quadpod/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "a3f3e6baa7ff52c6f1be43c76756aaaf9ef38a5d2b58ec5169f9c6b2c863ec50"
+    },
+    {
+      "path": "27_Quadpod/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "73e8cbb6f86eb014e6f10e3c9f5638abb0f647cd121166bc786ac998372f94fd"
+    },
+    {
+      "path": "27_Quadpod/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "c9ffab8ea556c7a58b16a423ee5942ba3da929ae029efa908bfdb47943166958"
+    },
+    {
+      "path": "27_Quadpod/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "9e08b377d176e35c6b2376b129aad02b326e173f4f61cf6efcd399f52fcbe0d1"
+    },
+    {
+      "path": "27_Quadpod/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "ec8785a15ef09b854ba8bbd9096cafd7fe3df6f26b514eb0a714547d224dd7b7"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "54b2056572d552cc4d67f1990ee07a806cdbec3d4bc2cd0fdc32240d9a5db73b"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "1d3e2ec1b2eddff920d7f4ea9d4c17c415019c4638c870732a171ac5446062ff"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "7f3f165b219123146b7bbdd25a35a12aeccbb1b92b01a3d3b87b78bf736cf701"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "317a07cbdb1cb9acceaf556acfa57482fc395143c030f8f9c7327917715eefc5"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "0c9585cb7e486bfaf19a7a76a6144007fb9af710cb2f537a99023f486f926412"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "77248b29bddc909692183b355cef4e90fcdf431b19996114b20b562bbd670edd"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "57d5a231458053207df3c93573df43fadd47548a5a2bc8a6cb2ae91c4638795e"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "71fb1b3ceb7298d25516eb2413b7064e184027b24d0f4bedb99eb6c9e863e6af"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "2f0ca45996f30540788fbaed0f9f21d2d2a16cf6f4e80e27bb0f5fcd1b8acb92"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "7d5ee175e5a324a8f34b5d08e19666cb799509f5a6a26186ea5fcaab0db7e25a"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "076e9a6d9f5dc44d28411192b5ebc65c5d5b81fe156f4d5879160144e84712db"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "8a509640ab6502f7cdd353f6ffb7947d057c9cd6c4964b04726c1e050f92f4e9"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "e1183dbccb689072c2f7fe868a0de93f78988dd977d9e57a56e4bdf8765427d0"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "c15a338ab384a820772f3bc07a3a9db7b1f81ae2d8ebb197e164670f8d89e5ab"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "074266144780e006f208a9341fdc1444dd116fc9e12bbc8d7da5d11899b1b6b0"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "66b09a17605e31d77f6106cfea5cd7a13e21e6f4ec7250ef36c03f033b5929be"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "bb0c7248dd76fdd986595e08ff494656890b7d7fc75157666ef985938feaab58"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "a2170c357e4005d44956ed8d310e13558b9d4f71a8f9a6bebe0620fde48867d5"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "282850b2a4f8f56bffcce5f7a60897f7c2f8e66e3940a04792c44b7b7fa8777c"
+    },
+    {
+      "path": "28_Sphere_3_Finger/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "259d4bb6d1a0b1f24b7be2fe2c7475093749b2c5778b7bf471e92de614325d6e"
+    },
+    {
+      "path": "29_Stick/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "fade2398499908f454470bc2342d1a7d267afe8abf6fc0230e213bd9f0ddedec"
+    },
+    {
+      "path": "29_Stick/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "3e1f78f782743ce1b18f86fb4b27daf5b49113fe90919497114cc23246827e89"
+    },
+    {
+      "path": "29_Stick/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "28022521b3fa86a068e992d1d4ba3d682e346057d8844dd54621a0c9f82f8991"
+    },
+    {
+      "path": "29_Stick/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "e13b17c6ed53a327a130b443885171de6e9dbc050cb35c635fa22bdda396b249"
+    },
+    {
+      "path": "29_Stick/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "7856593b38f50b31e5ea0559e1f0e08a93940a6b416972e51637dd30f22dda39"
+    },
+    {
+      "path": "29_Stick/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "c2672afcbfe6d7a0bcca43b6dbed81b9c3aeac42524e7b083a0044dbf7b21ebb"
+    },
+    {
+      "path": "29_Stick/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "5768decb3f601826bee72f17f4b9576067248a6ce81e5f7ad9c590f5c875df58"
+    },
+    {
+      "path": "29_Stick/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "0e03fb93ebfe2c904fa470ebcbb478d4637b9442e6ff838bf9e99c0846e4641a"
+    },
+    {
+      "path": "29_Stick/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "da046d7eed62c56d36dfa7eb1367eb9f94a762f01b8454cb3719898c6656130a"
+    },
+    {
+      "path": "29_Stick/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "e65ba63fab25fa381b5716ce265b13c5b9d58730bbce223a5b8f241d345b62cd"
+    },
+    {
+      "path": "29_Stick/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "a902e79efaa3aed6aa6c34b8c7d056ded10b5ee4ecb6bff9dc74a097d460c58a"
+    },
+    {
+      "path": "29_Stick/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "13d03d17c11ea3dc17eed2eec28d45967c37b0bb3f5d3c5f96b4193c2f797f33"
+    },
+    {
+      "path": "29_Stick/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "5b7eb30cdb32ed0b52cf8e9bc7a929b9855b806e38ae196562eca4f8ea46a9c2"
+    },
+    {
+      "path": "29_Stick/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "eb41d753bbbce304440c344415fadbf06e3212536ee28c1ec33373aa6cbf9f22"
+    },
+    {
+      "path": "29_Stick/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "3f81989dd709ae551bec6c3223ab0e87e246c356839c8ed41852f326bb5e3b41"
+    },
+    {
+      "path": "29_Stick/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "031a7cfd00970233fbabd20c5ed6f6adea4b11e4dff68a56668734d57f7fc208"
+    },
+    {
+      "path": "29_Stick/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "cd621e43758e4563776ec0ca4d515c51562c38a1755af6d8c82b160a414b86df"
+    },
+    {
+      "path": "29_Stick/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "43896395343e7d23d1cd357866b68516403bf51d8a9b4b2b3e6d8a89641550fd"
+    },
+    {
+      "path": "29_Stick/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "ec612cf382216415a329166c5ed09810d0cb54df73ab9e20b9b0103347a76abd"
+    },
+    {
+      "path": "29_Stick/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "3297533242a6f49a9b679efe7070bd6033974bb2fe29d1afe89674bfe7b913aa"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "65690ccbee91d7368f9f13ee042fff993ce36967e1d40bcfd441975218727f83"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "c2d9d27e2fc1980ea86279130f3c632ea4db555da906bf26813ee535d16e48fd"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "3ef1eceb800603f462b55226eaf648670550f3c9f73186f0b70f43cda39dfcf4"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "93441bcc4b354e70d40d0b6bef63630062edd6e4de4d099ae6304409186cf49e"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "ca92eaf9a3dca3cd93b0ea78c3ba863d7ccad95bfa176cd653faee124bd2cf82"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "82fb18350731b29e62b7260b2693e2d07551e31bfacd24950ef2271a155e0d21"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "42e7c0db8e18ae237952f13e34b0a0229299c2a2c42357a2651bc42e59f2fb3b"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "2eaf161a72716d10779cb57a6b5b262baa188c6650a77325e52072cda85ab709"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "f3e01f4cea2240c876ba4d293fe24c234bee772b4d00d911e2a96dee42f832e0"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "07fb70b5f45a19871503c7c956670e8ebabad5d06271d71fc1a4a127fbacc393"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "70db30aa9296cbad3ebdaf3a5ca3782bbe0d1e8a2216e432d3617f78706468cf"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "dfd8a4c30f2290aa5c500c88b33c80636780e93b529c66042019974b18ad9a38"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "c6304d3228065cf7d1f97f5c608f1752e1b114f287d8fdfcb7749e3d95b3d589"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "227c092f781126608a797230c189b57d8d6ad282ceb5201eae606721bd61a041"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "5f3ca3e7acb92610d52105dd343293d5be16288848ea72b4f28d3ce509ba40c6"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "56e7eb5a5f7669fcba2b528eb80e51323012aba1c0892c57d7d80e114b8b9f92"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "7c0ed7f27f10fcd9b642b798d3b18ac18ee87d7d507282f3ebc6e6852bae7d4c"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "338152887869df3e0aca45e86d479a461478b8ab31b5ab3829b3fac63fe9f33a"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "811d9e553dc9926cc179bdb9707e447b46efbb4ac1e68b62c0fea755b0aaccf2"
+    },
+    {
+      "path": "2_Small_Diameter/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "4ebd8a354904a296f269222a5ebd6b84f3feefd8bfb80b1363dc035018f63f04"
+    },
+    {
+      "path": "30_Palmar/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "615e316677001647fca05b6a4061679c436c68eed64f0c4632ba86c375fd2734"
+    },
+    {
+      "path": "30_Palmar/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "33fa0e646f777eeb06a2160d3e9212e73bc922330303a6ae630c37443a9942af"
+    },
+    {
+      "path": "30_Palmar/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "82268cc52230437b55ee34d3101655a52b64ac58eb20367adc8ba9f5f927fe4e"
+    },
+    {
+      "path": "30_Palmar/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "fcddbf4725675d7a0edcac3d3cdb8ac169b7c184cc3b1b0bda0d0f0180a991c6"
+    },
+    {
+      "path": "30_Palmar/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "49e445394762c5d68a0224848704e9dc3fa05f57d7acedcf5523ac1446444d54"
+    },
+    {
+      "path": "30_Palmar/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "ae9bf2480b5c6de9973ede54de4839913ab94514e7bc88145f9e5406243ca683"
+    },
+    {
+      "path": "30_Palmar/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "91ec272c85d37bd9ee8801b5ab5c83f6afbb702ab0d7956ec0700b18cc827e42"
+    },
+    {
+      "path": "30_Palmar/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "a9aa1efb98280c48e2d91c95569dd29429539a606b182530dd84b2947da0018a"
+    },
+    {
+      "path": "30_Palmar/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "11b6af6b38c767897d4ceadfae026102723c15ba81156a58a5dc637ad3de707a"
+    },
+    {
+      "path": "30_Palmar/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "c262ae08a2a723c6ee83e757b2fd8392372cc51613edebb8ee8381b08e57797a"
+    },
+    {
+      "path": "30_Palmar/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "90f045822a79cf22281e37551bba47b22f563bc7f95825483e53191bf655317f"
+    },
+    {
+      "path": "30_Palmar/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "f4b5e05f529f218079b7b615f7f2cd50768183b5f1e11a16fe8fe6692b643bfb"
+    },
+    {
+      "path": "30_Palmar/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "25881f49d517cfc118d5903b39856e2b0f99b607f0a45784603c5bf6311530f3"
+    },
+    {
+      "path": "30_Palmar/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "6d45d488321ca4f00d0895c55319dc5e6ce00371ea2108bd809f93c6c4201a62"
+    },
+    {
+      "path": "30_Palmar/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "12f23bc734b4e12568ab65a8acd8dfa1287f7cf03a286c48057c93e1f18e455e"
+    },
+    {
+      "path": "30_Palmar/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "59b0fb28601f69006125a6aafc9046ffaf564df79e53e4e526ebbf7ab7398a31"
+    },
+    {
+      "path": "30_Palmar/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "ee440203142fb12132a7b8d329cf03c842c2c024d4c7a47e861fb4228a1b2a64"
+    },
+    {
+      "path": "30_Palmar/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "62d38cbd10a418e29635c77809534b2cde47bff50761e4de05089c1a695011b7"
+    },
+    {
+      "path": "30_Palmar/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "18cbba2fe72d242153c5d05f95dd9895d412465057d1ceefba36491c40e260e5"
+    },
+    {
+      "path": "30_Palmar/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "dda9e1c31e837c2c7e8bb67cc52975e9264692eb5b612a2b64259e7c51da7fce"
+    },
+    {
+      "path": "31_Ring/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "f647ebe1c1b2cf38d82ea916bdec7ed126e74cc392b2f1bc798af40c40d24604"
+    },
+    {
+      "path": "31_Ring/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "0cc7aa828339afb2da4295baeae0cd96786baac13766121e52f09b480537b50e"
+    },
+    {
+      "path": "31_Ring/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "1a9c7a01816da10b7d656bf520bf3ffcfacabd348d80e9a3884880f093ce351c"
+    },
+    {
+      "path": "31_Ring/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "cd177109f398aea73db2f7598b7efe9fe44cce1f3747e09926453511318885ff"
+    },
+    {
+      "path": "31_Ring/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "dc6b7f721e5e57cfd1a6a84496066163646c2b3687a1329fb4fd6dd07629663f"
+    },
+    {
+      "path": "31_Ring/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "905aed316d77a64310c6bc6d2dac70364fc057b2eac4fca8cf7fe8539619f755"
+    },
+    {
+      "path": "31_Ring/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "80f5c80ac45daf805d89a129ec622646740cc96876731cd5e81cd72ce6920827"
+    },
+    {
+      "path": "31_Ring/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "dede652446965040b24d21a577b6bcba73f6a6842b3d9e55bebad449249c0d5c"
+    },
+    {
+      "path": "31_Ring/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "b7e6b920b213a286b1c2bd0bb7af85e927201eaa68cbcc8704c1831fca233606"
+    },
+    {
+      "path": "31_Ring/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "9ce24a0903f41b5557a091df356559835613eab9b5226551bc153907c081a1dd"
+    },
+    {
+      "path": "31_Ring/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "619f4f6aafae61fa619c60c42b20e600f9a3e7a7f6f61218e3e9b98b05d28c19"
+    },
+    {
+      "path": "31_Ring/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "fdacd410ce0258169842b20b23c6b608e6dac57df0576e3265ae9e61929b904f"
+    },
+    {
+      "path": "31_Ring/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "68dbe3477d6b39351ca3ded6b06b228d4b8e09afee8043d6b983fb501f4bb3c8"
+    },
+    {
+      "path": "31_Ring/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "126daea9fc1ae8da5ecbedf6c8e6ddb570920410e453fac0275337b9d2bbaf1e"
+    },
+    {
+      "path": "31_Ring/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "81efcf1c5052b3c7d962c5d413c734de074847871fa4c4a77a373f49b9a30ae0"
+    },
+    {
+      "path": "31_Ring/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "78e602aa83ea83344061c7cd7009e886bc08cc5deb8ed7e36b0fbf42c867a496"
+    },
+    {
+      "path": "31_Ring/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "21e674860dc76f89b005b3f4b240503f5dfa2af23bef16ae60b0ed03d8d86d60"
+    },
+    {
+      "path": "31_Ring/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "ae65257f8b5e2b09311c49d3ace6b4028955dc9426b961a505085589b8deb0b2"
+    },
+    {
+      "path": "31_Ring/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "9956e3211ac20519845b00b27feac695f18bb7e7346f85ddd3c4bee0c87a024a"
+    },
+    {
+      "path": "31_Ring/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "329ed8044b1971ed2cbdf282a96e6638fcf1065dcadfd7a8b2ea5612e16cb77d"
+    },
+    {
+      "path": "32_Ventral/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "16f38cd83d079555cd7e2430bc527ff4ee5c2544c80bc58cd19cf8cc76543b8c"
+    },
+    {
+      "path": "32_Ventral/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "93ee009703c26094d4062ac204dc8bacb8efe3a4cb6a38063bee161d04be4e50"
+    },
+    {
+      "path": "32_Ventral/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "3feb449d3e01aa66bde0c756e192643c4f3bae961621f98775424bff2b1252aa"
+    },
+    {
+      "path": "32_Ventral/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "233e6e0b207e6acb4d98b6efea200829b3d166228610756e62312f66c5437a9a"
+    },
+    {
+      "path": "32_Ventral/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "f47b73778921ebe668072eb819e79a37cc520d9c71f28a683ded7d508b1055d2"
+    },
+    {
+      "path": "32_Ventral/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "6923d633db213a3507b6f95fcd2a675ef35ef0b3ec863ac739f8c91e36bf3fd2"
+    },
+    {
+      "path": "32_Ventral/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "4e377e7bf79307b5128026800a283b4cb1fe8b02f9e4126c0032a949b86fc587"
+    },
+    {
+      "path": "32_Ventral/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "2daaaff363d6c53563d15c069557e93f485e2adc7415ea67144bf86ee947f024"
+    },
+    {
+      "path": "32_Ventral/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "1eada093231aa7000683d99b162fdf00aef953e87f805c4bb61bf200b5767918"
+    },
+    {
+      "path": "32_Ventral/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "639b7ffa1427c07cf4f5827e4605e6ee16dd8958b2a1cdefe422a15a605ba0bb"
+    },
+    {
+      "path": "32_Ventral/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "65bc91c7701b57445eac8b2f8918ff9b91a48e82cb02313c4d7bec9f70c6be98"
+    },
+    {
+      "path": "32_Ventral/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "543ae4806c8486c00285ec1c5238874dede07ce3019bc40853de00f67e0b9998"
+    },
+    {
+      "path": "32_Ventral/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "88836c8b0d27d3db945e76f50fd12581f7f973daee6f590f4c831c45e59e65dd"
+    },
+    {
+      "path": "32_Ventral/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "c13dd6708d8169d62b00dcb85466dee291d7fce6cf4023048cffb0925a5c7008"
+    },
+    {
+      "path": "32_Ventral/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "3b34eaf1a2602e72d43de9c4591b71a209a650f014cfc90724dd686b29af9563"
+    },
+    {
+      "path": "32_Ventral/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "aa0adec32260fa59237404d638311532375c9a47bdf6411b8a664d0d4b6e59b5"
+    },
+    {
+      "path": "32_Ventral/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "78f52350aa9d32657aa774670dca5191fdeccdaa32ca27ce3139a1ba4c1de151"
+    },
+    {
+      "path": "32_Ventral/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "dfec4b0c1d3b734f3087ccc88449c73efee8d6ea2f427e95849de0a3cf18d677"
+    },
+    {
+      "path": "32_Ventral/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "38e0e08b67a1d88967e41509006dbe951214699e97b33e6a2287461939d5ca08"
+    },
+    {
+      "path": "32_Ventral/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "f96d02410ae73615628212ea7e9fad9c83583a63e10331a371e98254d9f90203"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "ca11970c2c49d70353d748b12a2e2fb353a5e843061e9721df62671d42712159"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "0f485e39d33da70565b1126f9d4669a196b12b13425a4405a196d45e4b97ff29"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "7f0ce58088c05e85d71186fc7ffbbc4ba6efafff21be15f2b7cc13f0e7129229"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "94180b40d1f92c440a0ea680e4f0483221fc5e57e01c8b4b7258a7e8b717bd66"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "64f014afc7a90a75e5a04e763264eb7d18960452eff457a70e1e9c45f9464000"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "f08e5405302df965419012881333ace7e02a20ca22a14107bfd11699d5ecd9c5"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "a43aef3b6cd18664bcdc5a06cf5a1b31115e5b08dbbfb6e8529e85c3c70e3fe7"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "1717ee98cb9b9808bcd1ed8314e671f429230224c0cccf3b62bda55e6b8ec17b"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "b322b4581c8060677e7b175813d6722136d887e14b6fc6fec3922f58de481b3b"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "1a2f4831c32caa47769c6ef71c97f07da2c8a670f3c7a21d7fe704a4b0d1a0cd"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "bac532a3bdbf237b9dbfb4113811d62ca6f3a3f1c4bea8ca38879397148dc4a4"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "267f66d5017f8d57c41546148877938e1aeec8462bfcc680f335e4f198aae0b9"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "160e3c550d3dfd4acb7995dde78ea3d4f50a0ac764c05522ff5b16a6a26e46ea"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "db6959e25bc31b83c6266397512e747bd9c4c9f98785b8bb2821101cd447bf8a"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "8fd723dd8ea0eb554fd824547d112c9aa119f5969c3c0de9d751af23ed95d049"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "efb19c1bbdcd86164d242d1d4dd991b118baa45e74903ddc014773217996807d"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "759b30c00e72af4a1028d8065a95c2cfcba5345e56f924b50c975a32469c104a"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "3c5eb3f9dc460d3ad21b5f591680ec0e5f9d2a11256d3a40e252532ffa9fb0ec"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "2d5320e62d92f4916f5fdc633063ed9e3219b254d98fa9498d2ebd2e960672be"
+    },
+    {
+      "path": "33_Inferior_Pincer/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "4b4550af9257cd975d8fce51e78241476316c9a47780e4171d65ff3bacbb0618"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "aac7a96176b17f485d2abccdc6f10625b7b481aff425f8bf1093a3e8d7ec47bd"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "54516699e13cdb993b5826bd4e953d8e09e3d605f50d34b6881dadbada61a658"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "92cd0e66b6832792a3836f348ef08686599ce047f4ab6d91787f686405c74be7"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "9806a8cd949822779e107ffda6cbe12c2e8304e2aa44f816dafd1138b3cae01d"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "ebc3014bc413ebfadd62d8ac5d172b81e84ece1dd69fc32a9b9ab52a474f69c2"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "40443c03eea9490f083bf76a4c9d8fc5f5ae20f967ec2167aa3b448c62a05961"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "a7f7d568535fd52bd812ec39c2a583ab9b148b94e44099ed846c7b281e1e8448"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "a6b35d3ed575de7b3a3399711b7fcfb3e3299a5e297326dbbe55479f374b7922"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "9a295154e8acbead83e9a46ef320cb1bbaa868f3b31353a8d9463def1f559fe2"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "ee10779b94a984099811433550601a71b36ebc6c63517b3aa96f503ca9b8d362"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "63a323e7b0bf103843d6ac7122120e86c58a3ba6659fe37193986c75b0966e75"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "fb895529dd6da316832dad6e650a0d1b6a680e816b6f4ed46e72e40bad94f040"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "0aa6e0a29dee81a32ead9163d68f154a8214afdfffa21434e18a3a5be3616639"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "9ac0b1a9cbb849194343c74e1e04f4c9c00bb47bc9c6aa72a0d06d29155e0995"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "d39ea4820852b7de610bb7bbf5d085ba6cb49b2172c8b3aa3b7ae7f7f0f68d53"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "ca55f6f441651062b6766eb2b3e27802a2f5b6ffdef5c68d8bbc5b71b7cf2b92"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "f6e00ee7362a074cb974dbb7e7528b09b972899a6a75cb9f621e4a55fa19ff57"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "b223c1c6632d7b6547c1a086f80f0eb345891879c3a135fd11e24de230a75f6c"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "a7d25c9fe4f20d78e9159b1ae57a677b80a9ac03ddd3141907f036fc6e5a1949"
+    },
+    {
+      "path": "3_Medium_Wrap/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "c1698884307dab6ae1d9f38e653917e7308e97cfb35aa57342f3850f914de7a3"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "cc8ac67f941db519ad86477ffec973b342425f3b9d7598a23ae565d119296420"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "b0e7003c7961d27e70772f131d7aebe7bbda322ddc68a46a88ece34a1f5cb432"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "3ded9b7a4dfbd718724facde5ad7c30fcf649610da08d0a9bd0d02dc88c876d1"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "d2d7262789e2ec43f223ef1b018f2d54f8b9e851131c047d0b25103e4a696146"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "0341075a0f568b7eadbd0927c4c8bab69e39abb7c0300ea6ae1895efdc827ba9"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "8fc9c4e748946dc41eb04b36d0ee5b8923cd1ca3acc51ed2457ecc380b7f792b"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "a9295884918c09fac241894f0b8afcb06e680c2c64172e98891f555b0328d0ff"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "bf188163535dc95f4871ca4ba9c7cfefd3bfa68b7d6438ce8c6ba69e1aa4f3b7"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "effc9f5203e28c3e4bd645dd75d04da04dd29d0d89b15dfba7b2552c1a267bcb"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "c5a33798ea789e081d2a9b14c98383e99c632219d2097db1de9172d6476b184e"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "a97b66b0c5166c1f109de95ec6138c9e321ac68ef52bab598f7373dafc499bf2"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "5907f4ebdf7cebac6090d658cc1bbb2bd2806a764cc2b6263a3a17c70ace0548"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "a0363bbf271d32043c3e1f2ba02e0f2f93e5f991758441468a6192df54d4d024"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "f0c115a5e90114dd4179da8f44d5690784261f92be3d27863ac0725308672ad1"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "caebbf16074bb48b5d30fe1bb1bd216794e7f10c18713c063c9d377f06c12eca"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "e6b3ed23af3c38c5436776f9f9a15a5aa46f04d25cc3e1bf4790190404e54da6"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "d1276bea5649c0da3f5d1374cc0c78238001dd06a677a64d6681e8c2f0880109"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "5961c0509f051dcece95667ce5a5259bb4f8291d73416c82bc07ba0a0aa4d1c3"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "10bf1139e9de4dd7c95e3ab3e48b12ea1280f749fbbb34b92bbb02d792136b2a"
+    },
+    {
+      "path": "4_Adducted_Thumb/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "610c15785b9d65b8de9aec005c42f0c2d8ee2966f6d79e917fdb7b6a401ed3b8"
+    },
+    {
+      "path": "5_Light_Tool/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "49a2081a2131eec31b6585ea7fe8cbb4cd5e25038dac5847596f20bbc7117d13"
+    },
+    {
+      "path": "5_Light_Tool/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "bb6a2ae62004308371521da558297b5a1f74eb3c1fe2ba9baef5d0a82bf30875"
+    },
+    {
+      "path": "5_Light_Tool/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "0f511dcf91fd91cfc60258fa528550d2b8a07e5b9591a8141c2386d4429f6f45"
+    },
+    {
+      "path": "5_Light_Tool/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "ddf79044f62d15340b8fbf3a89eef8d5c5a6f38026bbe760317b65b02aab0189"
+    },
+    {
+      "path": "5_Light_Tool/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "a5c8af9ce7bf6bc0561bda36c6fa01421e7a57388d31f6eb70ca1457962a7622"
+    },
+    {
+      "path": "5_Light_Tool/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "0f4ff2114ff94d83796ab8388f7a58ad322dabc09dc104c972f812faa4b572c7"
+    },
+    {
+      "path": "5_Light_Tool/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "2e255f777d8736afbe4401baec0733a37e8a52bc1616679320a7631bc5bae427"
+    },
+    {
+      "path": "5_Light_Tool/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "6eab4983ae1fc01e74ae7dfe28bbf6d00cab381a51db6374abfe122eca2ac7d2"
+    },
+    {
+      "path": "5_Light_Tool/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "5d10316bb316987e7ad0a098ae640989685f58d1bb497d792b23a4c8c2912786"
+    },
+    {
+      "path": "5_Light_Tool/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "f3e21c8ce6bd2e5c82b145f5f48c3d8f570600d289d59acdbad12e50b07c943e"
+    },
+    {
+      "path": "5_Light_Tool/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "81883656a61acc336737be4588bb7057e5fd3650aae8d6af26aad692989fd5fe"
+    },
+    {
+      "path": "5_Light_Tool/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "2d5cb62220d3aed60328b86e535fcbcd705d52903b3a9bc052b80455b175e74e"
+    },
+    {
+      "path": "5_Light_Tool/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "71f8288c73e3ad75b5c48672089fe8946bb960bbdb837e087e8b4073ab5f4ce9"
+    },
+    {
+      "path": "5_Light_Tool/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "495979f30661066807da02a332ff60506bc7224b6fd231bf435e8bf2301defb0"
+    },
+    {
+      "path": "5_Light_Tool/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "78941c95d8d446ec101fa1b4032256cbf4842e107627ce8ee5d3a1c5f81e1978"
+    },
+    {
+      "path": "5_Light_Tool/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "a308b126cf4452842ec46bf5733c1aeadbba40076f6f78c069f5a242e26abc2b"
+    },
+    {
+      "path": "5_Light_Tool/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "9703a48007595985611e915b3d7944a744b07aff8a624d1c29709446f98a9057"
+    },
+    {
+      "path": "5_Light_Tool/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "e44a7239a992646224496de515753b9c21372a32ea7f6ee6e4fe4d39a7dbf696"
+    },
+    {
+      "path": "5_Light_Tool/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "3d0a530c34943206be3bee307d084cbd1f77acc8331cadb533da14a47c0d2ecd"
+    },
+    {
+      "path": "5_Light_Tool/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "0b3915118dee0ddf9c22dd05c26df1c3dd4409524d12a60c69a6a4e2ab279c2a"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "15212a880eda28b6d493fe750032ab164a116b14f38d111704f941514c2a3548"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "fabdca4e367db2e6ac60d513dbafff72bfe40f063e623ee3669d49c2609e8a6f"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "3f70650e00a4dac49d72e9cdc04c3df1b13536f6000104b4ab573d37167bc9bb"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "be706f2cd4f72f994ee4f457e597d334839b1dd77d72181549435bf42fea9975"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "5c8850fcf4a15e73791b26f595c7cb1cf12f59a5163ac69922ad369afe7f10a5"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "7fb61ca47c3e92d964177e506deb9ac17467a7a9635613796cbbd3b2117e34ef"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "d9f868a0159df4c7bc93ab0c117b0d6e7d286e6ab776d8b2bbcfab1f3993c7af"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "b01a8b41cf937f8c2093f7a3f15c9027ae93a835cb28f4c8badb8645d7a9b776"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "8f7d2d9ec4ed3419ec30a776657f47e9a7e26fc9283eb75bdaa388978bea3f59"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "ec17597ee9383f554464d26259f2a218a31b4bf9292a07d6343151a008291b60"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "70eccfc4b15e43ad81f23c2a9f9094b46c020b4360bb73156d29ac09057efe14"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "b8fdba3a9976c4a4ca1bdab84b4d5be515bab3afaa2bbf317c28a2ca39e29f9f"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "3bab1ccdbe3aaa1476dca675a1d9ee12a0861ae57fc59bd29ec4e465800e53d0"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "a6287e668a8b40a8ccd0b94a039a78d857bafaa2447d08fcce7f9cb0be4075df"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "fa8ffd8787968792d24b59661ad8eda0b2de31156f7fffad5fe4ce9a2fdccc0e"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "9c8c5fbe4cc45e94a7670c251f6651fefb7add798b443e67a0f10cb3bf0689a9"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "3932fbf027d67f21f01c9cca62ebbac9280e53332b903e0e5a1e7b3a261aade2"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "209e0ec0915f091ee6b6fcade64f450032df37fb2726a7906d9c56c68ea89658"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "5d26788ffdce8c65d2464d8bef3e182c644b9abfa770ef996609fba423b139a1"
+    },
+    {
+      "path": "6_Prismatic_4_Finger/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "9d6ba456c38b58b20cb073fa5d7f19b8a58e80eb46112a06cd0b98d6d4161df2"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "0edfef4d38ee2744d0f374b626920c1b06bb9c0a537553eb9b48de09588fa17c"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "ed62a580810dec889a0a06aeb905e0e7c3560e2ba225672ff7af40aa31ee66a8"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "78f06e69d41241d70086bade89c4cdededf84b37e357d961364ffc0926e925c6"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "4f8682fe0f21976c813ed5cbb74f51e04d6b6aaa6c97db887f24fd939764a484"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "068121cf39d68f55e11010484339e1d9f0dc56568945f6d67eb0ee9ad09e0908"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "8218a5aaaf9fb5aa4fbf5ddd176921e5242b937fa47f97e1bd0492982a0d2652"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "0134416cf961393f0ff417cc0a55fcd635da847c545ce0dfb399600a54146659"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "6c4bcaca2ffa58c9c600977b35e926e12e3e9d4bde816e6f82a721b2c3eb17e9"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "f775567168fb902bc54cffc666dd77c58653bc8640ad9a75d76272efce2964ea"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "7c9ac596249e85822f4744c9748d11fdbd7dc7e8192e27fec427eb8504029003"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "d3d0a7f5bfe3dfe21be7e1cd9eb4d540bab5aa2e46a24cdaba6112a615bf2fe8"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "c5ad616dbc2c269eedbdaa8ccd77ab4bd10cd4255c84e43bc6f4b20c3cac4216"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "67814e6c09e86d52189f762cc7a782e3390a998fcabf9aafe9b0a1775d95e8d6"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "30d08923b6d8d9d1179f4ea523d2346cc150497c896737c2705cff6063e6f1af"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "e8cf3df8092cad84709a93105bb23ff7f7593e91f4b332b6336f9fdfd11aa737"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "22c32b6adcb63aca535ceb23c5cee36dfff000e5d045f1b0c2fcb07b33bd3633"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "3e7a81f18e10f8693b0ff507535e7f201383ec017491c7d8f1387951ab181816"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "79cac2113ced9fc3810759c5e1aa4a848bc6a821c84a66fb99243303fc408180"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "366f62ca472047029b2c10d45827d3b18d0f1c2e3901b6cd2eff96fb325dd812"
+    },
+    {
+      "path": "7_Prismatic_3_Finger/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "547dd3b7d842e278cd4739315c4b7bf6787b003f515d65a393c060b1b626b09c"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "123dfb3d7ff6a78bf108a1caef8a296e986247b4c7556953cae9af1281e2fa29"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "c3da30a6441874145d403721dc388b72de6b9b4b21e4fbb2abebacfea60c2be2"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "f02e946c8ea352af5d3ee9bf01d1922081c100799e1ed303e83fe3b7469b65ec"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "bee8d8c34ce586c6583ac1d932d68dd82a26e1ad33bb58ef7532febfac865775"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "a9fa5c68b563625204b33c5045069f287b0893af68a658f37e5a0df72c17ea25"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "3dfd1c4f3f3df607fa7e6d459d8b5d492849a6419bfdb88d91674d6820e73f38"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "8d09b3de3ad6dc28a002e8adec1429b03ca595fb41edb1f1d295d644ce70c01b"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "8dd3260caa80aeec5004301e836938a428699ebb5a746b845751f9ed70c9c395"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "d8971b7f32dfeb05b60266cc53ef4ec41e3b72fc3f47de54dfa03d2ddaf82114"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "7a9ed65f149925846520521938fe717b37607cae989effdacabfb84f9560eb6e"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "8f616732a58715f3abb4235d9477a7280b2cd5fb2493c05bb363a72bd19a85de"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "233415f83a33155d7c103e4b00bebe2325043fbefca4887babc3e6943ea32a44"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "affa281a2bcfac3a9fe6476e6b8476855e6b4ececcc847fa658f5225ee4e1cef"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "f5353fd67340f7254c98929f65a462c08d400d7b49776fa257899a096439f186"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "febb2ecef31f92da90207282fe2515a4832f65be4745706f910c0661f333ae2a"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "d57a575074c49eb39742bfa7d376659e16652afd94dafdf21a21083ad16e9719"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "681bbd067aa1273a3940e99c8acefa5e8882b60d406279c2d92742f6d56431b9"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "21107a06f9600a365c6cf8daa0003c4d12cdb8d3258a5debb02da8a79b75ea00"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "6a341ec2a2d40576a9200395b68f0652d6bde33e2f2764b066e2663d4c524204"
+    },
+    {
+      "path": "8_Prismatic_2_Finger/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "1f4d0a1d217d66a5e4c94f435a4ac848f18696789c179771ac87b61aef0cf095"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/convex_box/floating/scale005/0_0_grasp.npy",
+      "sha256": "f70dd50d3e093645979bb420b029d7fcbc3bcf05a6f63e1f73e9fffc0d89a416"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/convex_box/floating/scale005/0_1_grasp.npy",
+      "sha256": "4e85c6764c38c0d6ad23c895b773677b1a11ddfaa41a7a6bf8d361f9d7b3bfbb"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/convex_box/floating/scale005/0_2_grasp.npy",
+      "sha256": "bf077db161123f3859cbbb101646f3172811cf3ea7653fc8f8155d8e4aa7746c"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/convex_box/floating/scale005/0_3_grasp.npy",
+      "sha256": "cd2402c7954fcc6054e00bce5d5d50291dce0897114eae6d7e658517f9b5c9d2"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/convex_box/floating/scale005/0_4_grasp.npy",
+      "sha256": "474aa9b52467820824bc1d0d4a80664acf964bc14cf14068cb931086aae03274"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/convex_box/floating/scale005/0_5_grasp.npy",
+      "sha256": "6c14745a86f334645942242d8939b7d38d912b52dca4bb49ae6bfeea5d06bcd1"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/convex_box/floating/scale005/0_6_grasp.npy",
+      "sha256": "ade04796486cba842735905fb07cee7f042a428e935763e659afb53aba51b282"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/convex_box/floating/scale005/0_7_grasp.npy",
+      "sha256": "42ebb53eb85af35b7b8c94d1892f016715a16dadb57f64999eb8f84d87bb2b2e"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/convex_box/floating/scale005/0_8_grasp.npy",
+      "sha256": "e78d59e8fd1c96a7dba7f467d3849048425ca95995885e230688163ee7a245c6"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/convex_box/floating/scale005/0_9_grasp.npy",
+      "sha256": "a97b7b415f91bab304f781550fc8afa26c83c0415c181ebdeceb6c044526a389"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/open_sphere/floating/scale005/0_10_grasp.npy",
+      "sha256": "fce35ff014b09d29c73899dd1b9d336f10a696bf5e9ea31d5cf7837c65b65930"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/open_sphere/floating/scale005/0_11_grasp.npy",
+      "sha256": "de05a64ce488bc6bc9f41a893fd9ca36ed0f3fc3b07ba6bf81df61607ac0c85d"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/open_sphere/floating/scale005/0_12_grasp.npy",
+      "sha256": "f24bfce6e70285ddf636b3c1542a482f006419ee271567ab795046e49775637a"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/open_sphere/floating/scale005/0_13_grasp.npy",
+      "sha256": "dd009abab8e6e86beab1cd6711a0465f4680dae14b1582b51451a23d10828e76"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/open_sphere/floating/scale005/0_14_grasp.npy",
+      "sha256": "d6ba9e4543ba8d66d139db8394397c7f38e36fb19093f2d63950f48cba65860f"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/open_sphere/floating/scale005/0_15_grasp.npy",
+      "sha256": "f9920569323c2c718f26fc43381d1428c7d3d77fff3df1d435fcc03bf3e0d5b5"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/open_sphere/floating/scale005/0_16_grasp.npy",
+      "sha256": "aa30e3a0e6cecc79c75d59b7d3c17d1a291f06f6d3d7253195b41192fc109e4b"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/open_sphere/floating/scale005/0_17_grasp.npy",
+      "sha256": "f015d2d588b44ff8d6f11b460b58b96f0b2777a190328fff2536b6a5fbb6a961"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/open_sphere/floating/scale005/0_18_grasp.npy",
+      "sha256": "bfcead95ae93ce07c7a69570e91e449309019b8effe9123d91054a7de24df40f"
+    },
+    {
+      "path": "9_Palmar_Pinch/coverage/open_sphere/floating/scale005/0_19_grasp.npy",
+      "sha256": "7f003aa5520e1a9080c81699b4bdfc0033582ac1afec06384f6f6ffb883ffd1f"
+    }
+  ]
+}
