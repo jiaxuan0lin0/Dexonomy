@@ -1,16 +1,31 @@
 # H200 Warp mesh-query ADMM integration
 
-Stage-1 query status: **QUERY_CORRECTNESS_PASS**  
-Stage-1B status: **CORRECTNESS_GATE_NOT_PASSED**
+Stage-1 query status: **QUERY_CORRECTNESS_PASS**
+
+Original zero-tolerance review: **CORRECTNESS_GATE_NOT_PASSED**
+
+Practical-equivalence review (`warp_raw`): **PRACTICAL_EQUIVALENCE_PASS**
+
+Formal performance (`warp_raw`): **PASS**
+
+Stage-1B status: **PASS_3300**
+
+Stage-1 status: **TEN_K_PENDING**
 
 The stage began with `END_TO_END_PENDING`. Both Warp backends completed the
 100-input smoke and one 3,300-input end-to-end correctness run without crashes,
 NaN/Inf, CUDA errors, QP failures, or MuJoCo unstable messages. They satisfy
 the success-agreement and success-rate gates, but both slightly increase the
 final QP-residual p99. `warp_refine_fp64` also slightly increases the contact
-distance p50. Under the specified strict “must not worsen” rule, neither Warp
-backend passes Stage 1B, so the three performance repetitions and 10k run were
-not started.
+distance p50. Under the original strict “must not worsen at all” rule, neither
+Warp backend passed. That original decision is retained here and in the timing
+JSON; it has not been deleted or rewritten.
+
+A later practical-equivalence review supplied explicit backend tolerances while
+leaving every algorithm/filter threshold unchanged. Under those tolerances,
+`warp_raw` passes correctness and its three formal runs pass the performance
+gate. `warp_refine_fp64` is rejected for performance. The 10k run was not
+started.
 
 The default remains `mesh_query_backend=trimesh`. No hand projection, QP,
 MuJoCo, filtering, termination, input, template, output-field, random-seed, or
@@ -46,7 +61,7 @@ buffers. The limit is 32 entries per worker.
 The reported 3,300 time is the single correctness run, not a formal repeated
 performance result.
 
-| Backend | Query correctness | ADMM agreement | grasp count | eval success | 3,300 time | speedup | Pass |
+| Backend | Query correctness | ADMM agreement | grasp count | eval success | 3,300 time | speedup | Original zero-tolerance pass |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Trimesh | CPU baseline issue known | 100% baseline | 1,239 | 983 / 3,300 (29.79%) | 993 s | 1.00x | Baseline |
 | warp_raw | PASS | 99.333% | 1,243 | 976 / 3,300 (29.58%) | 680 s | 1.46x | **No** |
@@ -56,6 +71,45 @@ The fresh Trimesh run reproduced the existing baseline: 3,300 processed,
 1,239 outputs, and 993 seconds versus the saved 997/999/1,000 seconds. This
 confirms that the manifest, p16 environment, and unchanged default path remain
 comparable.
+
+## Practical Equivalence Review
+
+This review is additive: the original zero-tolerance failure above remains part
+of the record. The new tolerances judge numerical backend equivalence only and
+are not written into the ADMM filters:
+
+- contact-distance p50/p95/p99: candidate minus baseline `<= 2e-6 m`
+- QP-residual p50/p95/p99: candidate minus baseline `<= 1e-5`
+
+All original filter thresholds, including the QP residual threshold `1e-3`,
+remain unchanged.
+
+| Practical gate | Requirement | warp_raw result | Status |
+|---|---:|---:|---:|
+| Query correctness | prior diagnostic pass | no checked Warp closest-point error >2e-6 m | PASS |
+| Success-flag agreement | >=99% | 99.333% | PASS |
+| Grasp-rate difference | <=0.5pp | +0.121pp | PASS |
+| Eval-rate difference | <=0.5pp | -0.212pp | PASS |
+| Contact distance p50 delta | <=2e-6 m | -5.66e-8 m | PASS |
+| Contact distance p95 delta | <=2e-6 m | -4.44e-6 m | PASS |
+| Contact distance p99 delta | <=2e-6 m | -1.90e-6 m | PASS |
+| QP residual p50 delta | <=1e-5 | -7.16e-12 | PASS |
+| QP residual p95 delta | <=1e-5 | -4.93e-6 | PASS |
+| QP residual p99 delta | <=1e-5 | +7.18e-6 | PASS |
+| QP/NaN/unstable increase | specified limits | all zero | PASS |
+| Penetration | must not worsen | all zero | PASS |
+
+The QP-residual p99 increase is 0.718% of the unchanged `1e-3` filter
+threshold, and the candidate p99 remains 1.644e-4 below that threshold.
+Independent CPU FP64 checks found no Warp closest-point error among the audited
+flag mismatches and confirmed that some disagreements came from Trimesh.
+
+Therefore `warp_raw` is **PRACTICAL_EQUIVALENCE_PASS** and proceeded to formal
+performance with status **FORMAL_PERFORMANCE_PENDING**, which became
+**FORMAL_PERFORMANCE_PASS** after the three repeats. `warp_refine_fp64` is
+**PERFORMANCE_REJECTED**: its single
+correctness run was below 1.2x and showed no downstream numerical benefit, so
+it was not repeated.
 
 ## 100-input smoke
 
@@ -182,6 +236,72 @@ FP64 refinement therefore performs real FP64 geometry before rounding the
 selected closest point to the existing FP32 state. It does not promote ADMM.
 However, its extra FP64 work does not improve the end-to-end gates here.
 
+## Formal warp_raw performance
+
+Only `warp_raw` was repeated. All three runs used commit `568e853`, the same
+3,300 manifest, p16, cache size 32, 100 ADMM steps, GPU0, CPU affinity
+`0-31,64-95`, and one thread for OMP/MKL/OpenBLAS/NumExpr. Each used a fresh
+output directory. The prior correctness run warmed the retained Warp code
+cache, so no cold first-JIT run is mixed into these repeats.
+
+| Run | Time | initialization/s | grasp outputs | eval successes | GPU mean | Peak FB | Job CPU |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 686 s | 4.810 | 1,243 | 976 | 96.426% | 13,674 MiB | 1,555% |
+| 2 | 688 s | 4.797 | 1,243 | 976 | 96.611% | 13,674 MiB | 1,555% |
+| 3 | 688 s | 4.797 | 1,243 | 976 | 96.233% | 13,674 MiB | 1,555% |
+
+The 2-second `nvidia-smi dmon` activation proxy was 14 seconds in every run.
+This is normal process/worker startup, not cold JIT. The late third- and fourth-
+quarter framebuffer medians were both 13,674 MiB in every run, giving zero
+late plateau growth.
+
+| Run | Cache hit/miss | Hit rate | BVH builds / seconds | Query host seconds | QP seconds | MuJoCo seconds | H2D / D2H / sync |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 914 / 2,386 | 27.70% | 2,386 / 9.04 | 124.19 | 7,628.72 | 322.24 | 1,668,530 / 990,000 / 992,386 |
+| 2 | 915 / 2,385 | 27.73% | 2,385 / 8.90 | 124.25 | 7,645.77 | 322.75 | 1,668,525 / 990,000 / 992,385 |
+| 3 | 851 / 2,449 | 25.79% | 2,449 / 10.83 | 124.78 | 7,650.51 | 322.50 | 1,668,845 / 990,000 / 992,449 |
+
+The time statistics are min 686 s, median 688 s, max 688 s, mean 687.33 s,
+population standard deviation 0.943 s, coefficient of variation 0.137%, and
+range/median 0.291%. Against the stable Trimesh median of 999 s from
+997/999/1,000 s, median speedup is **1.452x**. The fresh 993-second Trimesh run
+remains a separate reproducibility confirmation. This is the “small effective”
+1.2–1.5x band and passes the >=1.2x performance gate.
+
+All output/eval counts exactly match the verified correctness run. Across all
+three repeats there were zero matched traceback, CUDA/device, NaN/Inf, or
+MuJoCo unstable messages, and no late GPU-memory growth.
+
+| Backend | Correctness | Three times | Median speedup | Run variation | Final status |
+|---|---|---|---:|---:|---|
+| Trimesh | Reference | 997 / 999 / 1,000 s; fresh 993 s | 1.000x | stable triple CV 0.125% | BASELINE |
+| warp_raw | QUERY_CORRECTNESS_PASS; PRACTICAL_EQUIVALENCE_PASS | 686 / 688 / 688 s | **1.452x** | CV 0.137% | **PASS_3300** |
+| warp_refine_fp64 | QUERY_CORRECTNESS_PASS | not run | n/a | n/a | **PERFORMANCE_REJECTED** |
+
+Stage 1B is therefore **PASS_3300** and Stage 1 is **TEN_K_PENDING**.
+
+## Paired bootstrap stability analysis
+
+The analysis used 10,000 paired resamples with seed `20260822`, with one fixed-
+manifest input as the resampling unit. For contact and QP metrics, each sampled
+common-success input contributes its associated contacts/result. Candidate
+minus baseline estimates and 95% intervals are:
+
+| Metric | Observed difference | 95% bootstrap interval |
+|---|---:|---:|
+| Grasp success rate | +0.1212 pp | [-0.1515, +0.3939] pp |
+| Eval success rate | -0.2121 pp | [-0.5152, +0.0909] pp |
+| Contact distance p50 | -5.66e-8 m | [-6.85e-7, +6.75e-7] m |
+| Contact distance p95 | -4.44e-6 m | [-1.58e-5, +3.40e-6] m |
+| Contact distance p99 | -1.90e-6 m | [-8.64e-6, +6.27e-6] m |
+| QP residual p50 | -7.16e-12 | [-2.22e-9, +2.99e-9] |
+| QP residual p95 | -4.93e-6 | [-9.49e-5, +1.24e-4] |
+| QP residual p99 | +7.18e-6 | [-3.38e-5, +8.58e-5] |
+
+These intervals describe representative uncertainty for this fixed manifest,
+not run-to-run randomness. They do not override deterministic per-input
+comparisons, are not new hard gates, and are not used to relax any threshold.
+
 ## Timing interpretation and backend choice
 
 The isolated mesh-query microbenchmark speedup of 21.99x converts to only
@@ -202,29 +322,33 @@ aggregate job CPU use of 1,586%/1,579%/1,583% for Trimesh/raw/refine. I/O wait
 was at most 0.002%. Summed worker host times for object query were
 5,049.8/122.9/123.5 seconds; refine added 2,065.9 seconds. BVH construction
 added 8.9/9.5 seconds for raw/refine, while summed QP and MuJoCo timings are in
-the timing JSON. GPU kernel count was not collected because formal performance
-repeats were gated off and Nsight traces were explicitly excluded.
+the timing JSON. GPU kernel count was not collected because Nsight/profile
+traces were excluded from this benchmark scope.
 
 **Recommendation:** keep Trimesh as the production default. Between the two
 experimental candidates, `warp_raw` is preferable: it is faster, passes the
 same query-accuracy gate, and FP64 refinement provides no demonstrated
-downstream benefit. Nevertheless, raw Warp does not pass the current strict
-Stage-1B correctness gate, so it should remain opt-in.
+downstream benefit. Raw Warp passes the newly specified practical-equivalence
+and formal-performance gates, but it remains opt-in as requested; the default
+is not changed.
 
-Do not start 10k and do not begin hand projection, GPU QP, or MJWarp. A next
-round would require an explicit decision on whether the approximately 0.9%
-QP-residual p99 change is acceptable or a targeted investigation of the 14/19
-unexplained success-flag mismatches. One H200 with p16 remains the recommended
-resource configuration for that work.
+Do not start 10k and do not begin hand projection, GPU QP, or MJWarp until the
+user confirms the next step. One H200 with p16 remains the recommended resource
+configuration.
 
 ## Committed artifacts
 
 - `reports/h200_mesh_query_admm_mismatches.csv`: all changed output rows, with
   B/C geometry evidence and REVIEW_REQUIRED status
 - `reports/h200_mesh_query_timing.json`: complete timings, cache/transfer/dtype
-  counters, correctness distributions, and per-template/per-object success
+  counters, correctness distributions, formal repeats, bootstrap results, and
+  per-template/per-object success
+- `reports/h200_mesh_query_formal_performance.json`: standalone formal repeat,
+  practical-equivalence, and bootstrap record
 - `benchmarks/compare_admm_mesh_backends.py`: correctness comparison
 - `benchmarks/analyze_admm_mismatch_geometry.py`: independent FP64 B/C audit
+- `benchmarks/bootstrap_admm_backend_equivalence.py`: paired bootstrap
+- `benchmarks/build_admm_formal_performance.py`: committed report builder
 
 Raw output trees, logs, input hard links, telemetry streams, and mismatch input
 manifests remain under ignored benchmark directories and are not committed.
