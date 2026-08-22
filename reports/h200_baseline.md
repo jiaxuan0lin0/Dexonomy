@@ -1,6 +1,6 @@
 # H200 baseline and CPU scheduling
 
-Status: phase-0 reduced-volume repeats pending. All results below use one H200 (GPU
+Status: phase 0 complete under the user-requested reduced-volume protocol. All results below use one H200 (GPU
 0), the fixed input manifests, 100 ADMM steps, and the unmodified numerical
 algorithm. Raw logs are under the ignored `benchmark_artifacts/62186` tree.
 
@@ -41,8 +41,11 @@ The 3,300-input manifest has 100 inputs from every Sharpa template.
 | 8 r2 | 1,046 | 3.155 | 1,239 | 1.185 | 97.3% | 6,519 |
 | 16 r1 | 997 | 3.310 | 1,239 | 1.243 | 97.3% | 13,034 |
 | 16 r2 | 999 | 3.303 | 1,239 | 1.240 | 97.2% | 13,034 |
+| 16 r3 | 1,000 | 3.300 | 1,239 | 1.239 | 97.2% | 13,034 |
 
-The two-run means are 1,042 seconds for `p8` and 998 seconds for `p16`.
+The two-run mean is 1,042 seconds for `p8`. The three `p16` runs are
+997/999/1,000 seconds, with a 998.7-second mean, 3.304 initialization/s mean,
+and a 0.30% max-to-min range.
 `p16` is 4.2% faster and has only a 0.2% range between repeats, so it is selected
 for the formal 10,000-input baseline. This is a scheduling choice rather than a
 claimed 1.2x algorithmic optimization, and its doubled context memory is
@@ -133,7 +136,7 @@ affected.
 
 Subsequent development uses 264 inputs for iteration and 3,300 inputs for stage
 correctness/performance gates. The formal baseline stability result is therefore
-three 3,300-input repeats rather than three 10,000-input repeats. This explicit
+three 3,300-input repeats (997/999/1,000 seconds) rather than three 10,000-input repeats. This explicit
 user-directed deviation from the original 10,000-input recommendation must be
 carried into the final report; it is not presented as satisfying that original
 sample-size requirement.
