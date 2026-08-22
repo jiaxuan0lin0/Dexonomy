@@ -74,6 +74,10 @@ SHA-256 manifests select balanced subsets:
 
 - `h200_smoke_264.json`: 8 inputs per template;
 - `h200_correctness_3300.json`: 100 inputs per template;
+- `h200_coverage_660.json`: 20 deterministic convex/non-watertight fixture
+  inputs per template;
+- `h200_correctness_3960.json`: the 3,300 DGN inputs plus all 660 topology
+  fixtures, 120 inputs per template;
 - `h200_final_10000.json`: 303 or 304 inputs per template.
 
 Staging uses hard links and verifies every input hash before a run.

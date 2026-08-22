@@ -1,6 +1,6 @@
 # H200 baseline and CPU scheduling
 
-Status: phase-0 measurements in progress. All results below use one H200 (GPU
+Status: phase-0 final 10,000-input repeats pending. All results below use one H200 (GPU
 0), the fixed input manifests, 100 ADMM steps, and the unmodified numerical
 algorithm. Raw logs are under the ignored `benchmark_artifacts/62186` tree.
 
@@ -37,12 +37,16 @@ The 3,300-input manifest has 100 inputs from every Sharpa template.
 
 | processes/GPU | elapsed (s) | initialization/s | successes | success/s | mean GPU SM | peak GPU MiB |
 |---:|---:|---:|---:|---:|---:|---:|
-| 8 | 1,038 | 3.179 | 1,239 | 1.194 | 97.5% | 6,519 |
-| 16 | 997 | 3.310 | 1,239 | 1.243 | 97.3% | 13,034 |
+| 8 r1 | 1,038 | 3.179 | 1,239 | 1.194 | 97.5% | 6,519 |
+| 8 r2 | 1,046 | 3.155 | 1,239 | 1.185 | 97.3% | 6,519 |
+| 16 r1 | 997 | 3.310 | 1,239 | 1.243 | 97.3% | 13,034 |
+| 16 r2 | 999 | 3.303 | 1,239 | 1.240 | 97.2% | 13,034 |
 
-`p16` is 4.1% faster in this first long run, but it uses twice the GPU memory
-and the result conflicts with the short search. Further repeats are required
-before selecting the formal 10,000-input baseline setting.
+The two-run means are 1,042 seconds for `p8` and 998 seconds for `p16`.
+`p16` is 4.2% faster and has only a 0.2% range between repeats, so it is selected
+for the formal 10,000-input baseline. This is a scheduling choice rather than a
+claimed 1.2x algorithmic optimization, and its doubled context memory is
+recorded.
 
 Output comparison over all 3,300 inputs found:
 
@@ -51,6 +55,28 @@ Output comparison over all 3,300 inputs found:
 - qpos L2 p50/p95/p99/max: all 0;
 - qpos maximum-absolute-error p50/p95/p99/max: all 0;
 - no NaN/Inf, key mismatches, or shape mismatches.
+
+The two repeats of each setting are also bitwise identical by the same checks.
+
+## Topology-complete correctness suite
+
+Auditing the original 3,300 inputs found 99 unique DGN meshes, all watertight
+and non-convex. To satisfy the required convex and non-watertight coverage, a
+deterministic generator adds a watertight convex box and an open sphere through
+the project's unchanged full initialization path. The combined manifest has
+3,960 inputs, exactly 120 per Sharpa template, and covers 101 unique meshes:
+
+- 1 convex mesh;
+- 1 non-watertight mesh;
+- 99 complex non-convex DGN meshes;
+- 12 to 4,132 faces per mesh.
+
+The full `p16` run completed in 1,195 seconds at 3.314 initialization/s and
+produced 1,631 successful grasps. Of these, 179 are from the convex box and 213
+from the open sphere. All 3,300 DGN outcomes remained bitwise identical to the
+original correctness run. A self-check over all 3,960 inputs found no
+non-finite values, key mismatches, or shape mismatches. No traceback or MuJoCo
+unstable message was emitted.
 
 ## NUMA binding
 
@@ -94,5 +120,6 @@ order keeps them unchanged until their later gates.
 - No memory growth was observed during the 3,300-input runs. The node retained
   more than 700 GiB available RAM, and GPU memory plateaued at the expected
   context count.
-- The next gate is repeat-based selection of `p8` or `p16`, followed by the
-  warmup and three 10,000-input baseline repeats.
+- `p16` is the selected production baseline setting; the 3,960-input run serves
+  as its warmup. The remaining phase-0 gate is three 10,000-input formal
+  repeats and their variance summary.
