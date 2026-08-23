@@ -20,6 +20,27 @@ from dexonomy.util.admm_mesh_query import bounded_point_to_triangle
 from dexonomy.util.warp_util import WarpMeshClosest
 
 
+def distribution(values: list[float]) -> dict[str, float | int | None]:
+    if not values:
+        return {
+            "count": 0,
+            "mean": None,
+            "p50": None,
+            "p95": None,
+            "p99": None,
+            "max": None,
+        }
+    array = np.asarray(values, dtype=np.float64)
+    return {
+        "count": len(values),
+        "mean": float(array.mean()),
+        "p50": float(np.percentile(array, 50)),
+        "p95": float(np.percentile(array, 95)),
+        "p99": float(np.percentile(array, 99)),
+        "max": float(array.max()),
+    }
+
+
 def points_from_output(path: Path) -> np.ndarray:
     if not path.is_file():
         return np.empty((0, 3), dtype=np.float32)
@@ -40,6 +61,9 @@ def analyze_points(
             "trimesh_max_error_m": 0.0,
             "warp_raw_max_error_m": 0.0,
             "warp_refine_fp64_max_error_m": 0.0,
+            "trimesh_errors_m": [],
+            "warp_raw_errors_m": [],
+            "warp_refine_fp64_errors_m": [],
         }
     cpu_point, _, _ = trimesh.proximity.closest_point(mesh, points)
     point_tensor = torch.as_tensor(points, dtype=torch.float32, device="cuda:0")
@@ -65,6 +89,9 @@ def analyze_points(
         "trimesh_max_error_m": float(cpu_errors.max()),
         "warp_raw_max_error_m": float(raw_errors.max()),
         "warp_refine_fp64_max_error_m": float(refine_errors.max()),
+        "trimesh_errors_m": cpu_errors.tolist(),
+        "warp_raw_errors_m": raw_errors.tolist(),
+        "warp_refine_fp64_errors_m": refine_errors.tolist(),
     }
 
 
@@ -87,6 +114,9 @@ def main() -> None:
             row for row in csv.DictReader(stream) if row["classification"] in ("B", "C")
         ]
     rows = []
+    all_trimesh_errors = []
+    all_warp_errors = []
+    all_refine_errors = []
     for mismatch in mismatches:
         relative = Path(mismatch["path"])
         data = np.load(args.input_root / relative, allow_pickle=True).item()
@@ -103,6 +133,10 @@ def main() -> None:
             name: analyze_points(mesh, warp_query, points)
             for name, points in point_sets.items()
         }
+        for result in analyses.values():
+            all_trimesh_errors.extend(result["trimesh_errors_m"])
+            all_warp_errors.extend(result["warp_raw_errors_m"])
+            all_refine_errors.extend(result["warp_refine_fp64_errors_m"])
         trimesh_wrong = sum(
             result["trimesh_wrong_count"] for result in analyses.values()
         )
@@ -145,6 +179,9 @@ def main() -> None:
             row["trimesh_wrong_point_count"] for row in rows
         ),
         "warp_wrong_point_count": sum(row["warp_wrong_point_count"] for row in rows),
+        "trimesh_error_distribution_m": distribution(all_trimesh_errors),
+        "warp_raw_error_distribution_m": distribution(all_warp_errors),
+        "warp_refine_fp64_error_distribution_m": distribution(all_refine_errors),
         "scope_note": (
             "Each success-flag mismatch checks initial object contacts and any "
             "available final baseline/candidate hand contacts against every triangle"
