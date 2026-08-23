@@ -19,6 +19,7 @@ from dexonomy.util.np_util import np_array32
 from dexonomy.util.file_util import load_scene_cfg, safe_wrapper
 from dexonomy.util.admm_mesh_query import (
     create_admm_object_mesh_query,
+    mesh_cache_key,
     mesh_query_runtime,
     reset_worker_mesh_query_runtime,
 )
@@ -714,6 +715,35 @@ def _single_grasp(param):
         mesh_query_runtime().flush()
 
 
+def _static_grasp_worker(params):
+    """Run one worker-sticky list so a mesh key never migrates workers."""
+    return [_single_grasp(param) for param in params]
+
+
+def _lpt_partition_groups(groups, worker_count):
+    """Assign whole mesh groups to workers with deterministic LPT balancing."""
+    worker_groups = [[] for _ in range(worker_count)]
+    worker_loads = [0] * worker_count
+    for key, params in sorted(groups.items(), key=lambda item: (-len(item[1]), item[0])):
+        worker_index = min(range(worker_count), key=lambda index: (worker_loads[index], index))
+        worker_groups[worker_index].extend(params)
+        worker_loads[worker_index] += len(params)
+    return worker_groups
+
+
+def _grouped_worker_params(param_lst, cfg_dict, worker_count):
+    groups = {}
+    for param in param_lst:
+        data = np.load(param[0], allow_pickle=True).item()
+        key = mesh_cache_key(
+            data,
+            cfg_dict["legacy_api"],
+            torch.device(f"cuda:{param[2]}"),
+        )
+        groups.setdefault(key, []).append(param)
+    return _lpt_partition_groups(groups, worker_count)
+
+
 def operate_grasp_admm(cfg: dict):
     n_worker = cfg.n_worker
     gpu_slots = []
@@ -759,9 +789,23 @@ def operate_grasp_admm(cfg: dict):
             _single_grasp(ip)
     else:
         initializer = init_worker if cfg.op.grasp.device == "cuda" else None
-        with mp.Pool(processes=n_worker, initializer=initializer) as pool:
-            jobs = pool.imap_unordered(_single_grasp, param_lst)
-            results = list(jobs)
+        schedule = getattr(cfg.op.grasp, "mesh_task_schedule", "unordered")
+        if schedule not in ("unordered", "grouped"):
+            raise ValueError(f"Unknown mesh_task_schedule={schedule!r}")
+        with mp.Pool(
+            processes=n_worker,
+            initializer=initializer,
+            maxtasksperchild=1 if schedule == "grouped" else None,
+        ) as pool:
+            if schedule == "grouped":
+                worker_params = _grouped_worker_params(param_lst, cfg_dict, n_worker)
+                nested_results = pool.map(
+                    _static_grasp_worker, worker_params, chunksize=1
+                )
+                results = [result for batch in nested_results for result in batch]
+            else:
+                jobs = pool.imap_unordered(_single_grasp, param_lst)
+                results = list(jobs)
             # Log the processed paths
             write_mode = "a" if cfg.skip_done else "w"
             with open(cfg.log_path, write_mode) as f:

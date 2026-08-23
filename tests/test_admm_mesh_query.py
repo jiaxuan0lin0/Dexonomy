@@ -9,9 +9,23 @@ from dexonomy.util.admm_mesh_query import (
     WorkerMeshQueryRuntime,
     bounded_point_to_triangle,
 )
+from dexonomy.op.gen_grasp_admm import _lpt_partition_groups
 
 
 class ADMMMeshQueryTest(unittest.TestCase):
+    def test_grouped_schedule_keeps_keys_sticky_and_balanced(self):
+        groups = {
+            ("mesh_a",): ["a0", "a1", "a2", "a3"],
+            ("mesh_b",): ["b0", "b1", "b2"],
+            ("mesh_c",): ["c0", "c1"],
+            ("mesh_d",): ["d0"],
+        }
+        workers = _lpt_partition_groups(groups, 3)
+        self.assertEqual(sorted(map(len, workers)), [3, 3, 4])
+        for values in groups.values():
+            owners = [index for index, worker in enumerate(workers) if set(values) & set(worker)]
+            self.assertEqual(len(owners), 1)
+
     def test_bounded_point_to_triangle_inside_and_edges(self):
         triangles = torch.tensor(
             [

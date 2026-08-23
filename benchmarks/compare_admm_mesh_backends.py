@@ -13,7 +13,10 @@ from typing import Any
 
 import numpy as np
 
-from stage_fixed_manifest import balanced_prefix
+try:
+    from stage_fixed_manifest import balanced_prefix
+except ModuleNotFoundError:  # Imported as benchmarks.compare_admm_mesh_backends.
+    from benchmarks.stage_fixed_manifest import balanced_prefix
 
 
 def distribution(values: list[float]) -> dict[str, float | int | None]:
