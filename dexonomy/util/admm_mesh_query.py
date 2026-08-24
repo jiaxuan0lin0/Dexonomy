@@ -23,55 +23,7 @@ from dexonomy.util.file_util import load_scene_cfg
 from dexonomy.util.warp_util import WarpMeshClosest
 
 
-MESH_QUERY_BACKENDS = ("trimesh", "warp_raw", "warp_refine_fp64")
-
-
-def bounded_point_to_triangle(
-    points: torch.Tensor, triangles: torch.Tensor
-) -> tuple[torch.Tensor, torch.Tensor]:
-    """Float-preserving bounded closest point using the CPU-reference formula."""
-    a, b, c = triangles.unbind(dim=1)
-    ab, ac, bc = b - a, c - a, c - b
-    ap = points - a
-    d00 = (ab * ab).sum(-1)
-    d01 = (ab * ac).sum(-1)
-    d02 = (ab * ap).sum(-1)
-    d11 = (ac * ac).sum(-1)
-    d12 = (ac * ap).sum(-1)
-    eps = torch.as_tensor(1.0e-30, dtype=points.dtype, device=points.device)
-    denominator = d00 * d11 - d01 * d01
-    safe = torch.where(
-        denominator.abs() > eps, denominator, torch.ones_like(denominator)
-    )
-    u = (d11 * d02 - d01 * d12) / safe
-    v = (d00 * d12 - d01 * d02) / safe
-    plane = a + u[:, None] * ab + v[:, None] * ac
-    inside = (
-        (denominator.abs() > eps) & (u >= 0) & (v >= 0) & (u + v <= 1)
-    )
-
-    t_ab = ((ap * ab).sum(-1) / (d00 + eps)).clamp(0, 1)
-    t_ac = ((ap * ac).sum(-1) / (d11 + eps)).clamp(0, 1)
-    bp = points - b
-    d_bc = (bc * bc).sum(-1)
-    t_bc = ((bp * bc).sum(-1) / (d_bc + eps)).clamp(0, 1)
-    edge_points = torch.stack(
-        [
-            a + t_ab[:, None] * ab,
-            a + t_ac[:, None] * ac,
-            b + t_bc[:, None] * bc,
-        ],
-        dim=1,
-    )
-    edge_distance = torch.linalg.vector_norm(
-        points[:, None, :] - edge_points, dim=-1
-    )
-    edge_id = edge_distance.argmin(dim=1)
-    row = torch.arange(len(points), device=points.device)
-    edge_closest = edge_points[row, edge_id]
-    closest = torch.where(inside[:, None], plane, edge_closest)
-    distance = torch.linalg.vector_norm(points - closest, dim=1)
-    return closest, distance
+MESH_QUERY_BACKENDS = ("trimesh", "warp_raw")
 
 
 def _canonical_tuple(value) -> tuple:
@@ -142,8 +94,10 @@ class WorkerMeshQueryRuntime:
         self.counts: dict[str, int] = {}
         self.timings: dict[str, float] = {}
         self.dtypes: dict[str, list[dict[str, object]]] = {}
+        self.histograms: dict[str, dict[int, int]] = {}
+        self.float_stats: dict[str, dict[str, float | int]] = {}
 
-    def configure(self, backend: str, cache_size: int, metrics_dir: Path) -> None:
+    def configure(self, backend: str, cache_size: int, metrics_dir: Path | None) -> None:
         if backend not in MESH_QUERY_BACKENDS:
             raise ValueError(
                 f"Unknown mesh_query_backend={backend!r}; "
@@ -162,6 +116,24 @@ class WorkerMeshQueryRuntime:
 
     def add_time(self, name: str, seconds: float) -> None:
         self.timings[name] = self.timings.get(name, 0.0) + seconds
+
+    def observe_int(self, name: str, value: int) -> None:
+        """Record a compact integer histogram without retaining trace events."""
+        histogram = self.histograms.setdefault(name, {})
+        integer = int(value)
+        histogram[integer] = histogram.get(integer, 0) + 1
+
+    def observe_float(self, name: str, value: float) -> None:
+        """Record constant-size streaming statistics for detailed profiles."""
+        number = float(value)
+        stats = self.float_stats.setdefault(
+            name,
+            {"count": 0, "sum": 0.0, "min": number, "max": number},
+        )
+        stats["count"] = int(stats["count"]) + 1
+        stats["sum"] = float(stats["sum"]) + number
+        stats["min"] = min(float(stats["min"]), number)
+        stats["max"] = max(float(stats["max"]), number)
 
     def record_dtype(self, name: str, value) -> None:
         description = describe_tensor(value)
@@ -230,6 +202,11 @@ class WorkerMeshQueryRuntime:
             ),
             "counts": self.counts,
             "timings_seconds": self.timings,
+            "histograms": {
+                name: {str(value): count for value, count in sorted(values.items())}
+                for name, values in self.histograms.items()
+            },
+            "float_stats": self.float_stats,
             "query_per_grasp": query_count / grasp_count if grasp_count else 0.0,
             "cache_hit_rate": (
                 self.counts.get("cache_hit", 0) / cache_requests
@@ -309,21 +286,7 @@ class ADMMObjectMeshQuery:
         runtime.record_dtype("tri_norm", triangle_normals)
         query_done = time.perf_counter()
         runtime.add_time("mesh_query_host_seconds", query_done - start)
-        if self.backend == "warp_raw":
-            return raw_closest, raw_distance, triangle_vertices, triangle_normals
-
-        refine_start = time.perf_counter()
-        refined64, distance64 = bounded_point_to_triangle(
-            points.to(torch.float64), triangle_vertices.to(torch.float64)
-        )
-        runtime.record_dtype("refined_closest_fp64", refined64)
-        runtime.add_time("refine_host_seconds", time.perf_counter() - refine_start)
-        return (
-            refined64.to(dtype=points.dtype),
-            distance64.to(dtype=points.dtype),
-            triangle_vertices,
-            triangle_normals,
-        )
+        return raw_closest, raw_distance, triangle_vertices, triangle_normals
 
 
 def create_admm_object_mesh_query(
@@ -332,7 +295,7 @@ def create_admm_object_mesh_query(
     backend: str,
     cache_size: int,
     device: torch.device,
-    metrics_dir: Path,
+    metrics_dir: Path | None,
     loader: Callable[[], tuple],
 ) -> ADMMObjectMeshQuery:
     runtime = mesh_query_runtime()

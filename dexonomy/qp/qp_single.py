@@ -1,13 +1,16 @@
-import os
-import sys
 import numpy as np
 import torch
 from qpsolvers import solve_qp
 import scipy
+import time
 # import cvxpy as cp
 # from cvxpylayers.torch import CvxpyLayer
 
 from dexonomy.util.np_util import np_normalize_vector, np_normal_to_rot
+_PROCESS_CONSTRAINT_CACHE = {}
+
+QP_BACKENDS = ("clarabel_cpu",)
+RUNTIME_BACKENDS = ("baseline", "exact_cache")
 
 
 class ContactQP:
@@ -155,7 +158,9 @@ def torch_normal_to_rot(normals: torch.Tensor):
     tangent_guess = torch.zeros_like(z_axis)
     tangent_guess[..., 0] = 1.0
     mask = torch.abs(z_axis[..., 0]) > 0.9
-    tangent_guess[mask] = torch.tensor([0.0, 1.0, 0.0], dtype=torch.float64, device=normals.device)
+    tangent_guess[mask] = torch.tensor(
+        [0.0, 1.0, 0.0], dtype=normals.dtype, device=normals.device
+    )
     
     y_axis = torch.linalg.cross(z_axis, tangent_guess)
     y_axis = y_axis / (torch.norm(y_axis, dim=-1, keepdim=True) + 1e-8)
@@ -186,13 +191,38 @@ def solve_qp_numpy_interface(
     return solution
 
 class ContactQPTorch:
-    def __init__(self, miu_coef, solver_type="clarabel"):
+    def __init__(
+        self,
+        miu_coef,
+        solver_type="clarabel",
+        backend="clarabel_cpu",
+        runtime_backend="baseline",
+        runtime=None,
+    ):
+        if backend not in QP_BACKENDS:
+            raise ValueError(f"Unknown qp_backend={backend!r}; expected one of {QP_BACKENDS}")
+        if runtime_backend not in RUNTIME_BACKENDS:
+            raise ValueError(
+                f"Unknown runtime_backend={runtime_backend!r}; "
+                f"expected one of {RUNTIME_BACKENDS}"
+            )
         self.miu_coef = miu_coef
         self.solver_type = solver_type
+        self.backend = backend
+        self.runtime_backend = runtime_backend
+        self.runtime = runtime
         self.num_contact = -1
         self.G_matrix = None
         self.h_matrix = None
         self.E_matrix = None
+        self._constraint_cache = {}
+        self._device_cache = {}
+
+    def _cache_cpu_static(self) -> bool:
+        return self.runtime_backend == "exact_cache"
+
+    def _cache_cuda_static(self) -> bool:
+        return self.runtime_backend == "exact_cache"
         
     def _build_constraint(self):
         """
@@ -227,9 +257,30 @@ class ContactQPTorch:
         return G_matrix, h_matrix, E_matrix
     
     def set_num_contact(self, num_contact):
-        if self.num_contact != num_contact:
-            self.num_contact = num_contact
-            self.G_matrix, self.h_matrix, self.E_matrix = self._build_constraint()
+        if self.backend == "clarabel_cpu" and not self._cache_cpu_static():
+            if self.num_contact != num_contact:
+                self.num_contact = num_contact
+                self.G_matrix, self.h_matrix, self.E_matrix = self._build_constraint()
+                if self.runtime is not None:
+                    self.runtime.increment("qp_constraint_cache_miss")
+            elif self.runtime is not None:
+                self.runtime.increment("qp_constraint_cache_hit")
+            return
+        self.num_contact = num_contact
+        process_key = (num_contact, tuple(float(value) for value in self.miu_coef))
+        if process_key in _PROCESS_CONSTRAINT_CACHE:
+            self._constraint_cache[num_contact] = _PROCESS_CONSTRAINT_CACHE[process_key]
+            if self.runtime is not None:
+                self.runtime.increment("qp_constraint_cache_hit")
+        elif num_contact not in self._constraint_cache:
+            self._constraint_cache[num_contact] = self._build_constraint()
+            _PROCESS_CONSTRAINT_CACHE[process_key] = self._constraint_cache[num_contact]
+            if self.runtime is not None:
+                self.runtime.increment("qp_constraint_cache_miss")
+        else:
+            if self.runtime is not None:
+                self.runtime.increment("qp_constraint_cache_hit")
+        self.G_matrix, self.h_matrix, self.E_matrix = self._constraint_cache[num_contact]
 
     def solve(
         self,
@@ -238,17 +289,48 @@ class ContactQPTorch:
         gravity, # (6,) np.ndarray
         gravity_center, # (3,) np.ndarray
     ):
+        call_start = time.perf_counter()
         self.set_num_contact(pos.shape[0])
         device = pos.device
+        runtime = self.runtime
+        if runtime is not None:
+            runtime.increment("qp_call_count")
+            runtime.observe_int("qp_nc", pos.shape[0])
+            runtime.observe_int("qp_variable_count", pos.shape[0] * 6)
+            runtime.observe_int("qp_constraint_count", pos.shape[0] * 7 + 1)
 
+        def gpu_start():
+            return time.perf_counter()
+
+        def gpu_done(name, start):
+            if runtime is not None:
+                runtime.add_time(name, time.perf_counter() - start)
+
+        start = gpu_start()
         rot = torch_normal_to_rot(normal) # Shape: (N, 3, 3)
+        gpu_done("qp_normal_to_rot_seconds", start)
         axis_0, axis_1, axis_2 = rot[..., 0], rot[..., 1], rot[..., 2]
         
-        g_center_torch = torch.from_numpy(gravity_center).to(dtype=torch.float32, device=device)
+        start = gpu_start()
+        center_key = ("gravity_center", str(device), np.asarray(gravity_center).tobytes())
+        cache_cuda_static = self._cache_cuda_static()
+        if cache_cuda_static and center_key in self._device_cache:
+            g_center_torch = self._device_cache[center_key]
+            center_h2d = False
+        else:
+            g_center_torch = torch.from_numpy(gravity_center).to(dtype=torch.float32, device=device)
+            center_h2d = True
+            if cache_cuda_static:
+                self._device_cache[center_key] = g_center_torch
+        gpu_done("qp_gravity_center_h2d_seconds", start)
+        if runtime is not None and center_h2d:
+            runtime.increment("qp_gravity_center_h2d_count")
+            runtime.increment("qp_gravity_center_h2d_bytes", g_center_torch.numel() * g_center_torch.element_size())
         relative_pos = pos - g_center_torch[None, :3]
         # relative_pos = relative_pos / 1e-1
         
         N = pos.shape[0]
+        start = gpu_start()
         grasp_matrix = torch.zeros((N, 6, 6), dtype=torch.float32, device=device)
         
         grasp_matrix[:, :3, 0] = axis_0
@@ -263,30 +345,78 @@ class ContactQPTorch:
         grasp_matrix[:, 3:, 0] = torch.linalg.cross(relative_pos, axis_0)
         grasp_matrix[:, 3:, 1] = torch.linalg.cross(relative_pos, axis_1)
         grasp_matrix[:, 3:, 2] = torch.linalg.cross(relative_pos, axis_2)
-        
+        gpu_done("qp_grasp_matrix_build_seconds", start)
+
+        transfer_start = time.perf_counter()
+        grasp_matrix_np = grasp_matrix.detach().cpu().numpy()
+        if runtime is not None:
+            runtime.add_time("qp_grasp_matrix_d2h_seconds", time.perf_counter() - transfer_start)
+            runtime.increment("qp_grasp_matrix_d2h_count")
+            runtime.increment("qp_grasp_matrix_d2h_bytes", grasp_matrix.numel() * grasp_matrix.element_size())
+            runtime.increment("qp_cuda_sync_count")
+        wrapper_start = time.perf_counter()
         solution_np = solve_qp_numpy_interface(
-            grasp_matrix.detach().cpu().numpy(), gravity,
-            self.G_matrix, self.E_matrix, self.h_matrix, self.solver_type
+            grasp_matrix_np,
+            gravity,
+            self.G_matrix,
+            self.E_matrix,
+            self.h_matrix,
+            self.solver_type,
         )
-        
+        if runtime is not None:
+            runtime.add_time("qp_qpsolvers_wrapper_seconds", time.perf_counter() - wrapper_start)
         if solution_np is None:
+            if runtime is not None:
+                runtime.increment("qp_solution_none_count")
+                runtime.add_time("qp_total_seconds", time.perf_counter() - call_start)
             return None
+        start = gpu_start()
+        solution = torch.from_numpy(solution_np.reshape(-1, 6)).to(
+            dtype=torch.float32, device=device
+        ).detach()
+        gpu_done("qp_solution_h2d_seconds", start)
+        if runtime is not None:
+            runtime.increment("qp_solution_h2d_count")
+            runtime.increment("qp_solution_h2d_bytes", solution.numel() * solution.element_size())
 
-        solution = torch.from_numpy(solution_np.reshape(-1, 6)).to(dtype=torch.float32, device=device)
-        
-        E_matrix_torch = torch.from_numpy(self.E_matrix).to(dtype=torch.float32, device=device)
-        gravity_torch = torch.from_numpy(gravity).to(dtype=torch.float32, device=device)
+        start = gpu_start()
+        downstream_key = ("downstream32", str(device), int(N), np.asarray(gravity).tobytes())
+        if cache_cuda_static and downstream_key in self._device_cache:
+            E_matrix_torch, gravity_torch = self._device_cache[downstream_key]
+            downstream_h2d = False
+        else:
+            E_matrix_torch = torch.from_numpy(self.E_matrix).to(dtype=torch.float32, device=device)
+            gravity_torch = torch.from_numpy(gravity).to(dtype=torch.float32, device=device)
+            downstream_h2d = True
+            if cache_cuda_static:
+                self._device_cache[downstream_key] = (E_matrix_torch, gravity_torch)
+        gpu_done("qp_e_gravity_h2d_seconds", start)
+        if runtime is not None and downstream_h2d:
+            runtime.increment("qp_e_gravity_h2d_count", 2)
+            runtime.increment(
+                "qp_e_gravity_h2d_bytes",
+                E_matrix_torch.numel() * E_matrix_torch.element_size()
+                + gravity_torch.numel() * gravity_torch.element_size(),
+            )
 
+        start = gpu_start()
         param2force = torch.matmul(grasp_matrix, E_matrix_torch) # (N, 6, 6)
         
         # contact_wrenches = param2force @ solution
         # solution 需要增加一维: (N, 6, 1)
         contact_wrenches = torch.matmul(param2force, solution.unsqueeze(-1)).squeeze(-1) # (N, 6)
+        gpu_done("qp_contact_wrenches_seconds", start)
         
         # E. 计算 Error
+        start = gpu_start()
         total_wrench = torch.sum(contact_wrenches, dim=0) + gravity_torch
         wrench_error = torch.norm(total_wrench)
-        
+        gpu_done("qp_wrench_error_seconds", start)
+        if runtime is not None:
+            runtime.record_dtype("qp_G", self.G_matrix)
+            runtime.record_dtype("qp_h", self.h_matrix)
+            runtime.add_time("qp_total_seconds", time.perf_counter() - call_start)
+
         return wrench_error
 
 

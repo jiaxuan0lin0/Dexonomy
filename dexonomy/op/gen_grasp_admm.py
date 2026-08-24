@@ -7,7 +7,6 @@ import torch
 import trimesh
 import mujoco
 import time
-from pathlib import Path
 from omegaconf import OmegaConf
 from scipy.spatial.transform import Rotation as R
 from typing import List,Tuple
@@ -243,11 +242,17 @@ def project_to_hand(
   env: MuJoCo_OptEnv,
   meshes: List[trimesh.Trimesh],
   proxyes: List[trimesh.proximity.ProximityQuery],
-  geom_filter: str = "all"
+  geom_filter: str = "all",
+  runtime=None,
   ):
+    projection_start = time.perf_counter()
+    if runtime is not None:
+        runtime.increment("hand_projection_call_count")
+        runtime.observe_int("hand_projection_nc", pts.shape[0])
     q_world = np.zeros_like(pts)
     q_body = np.zeros_like(pts)
     for i in range(pts.shape[0]):
+        lookup_start = time.perf_counter()
         body_id = env._model.body(env._cfg.hand_prefix + hand_cbody[i]).id
         b_r = env._data.xmat[body_id].reshape(3, 3)
         b_t = env._data.xpos[body_id]
@@ -264,7 +269,12 @@ def project_to_hand(
             break
         else:
             raise RuntimeError("No geom left after filter")
+        if runtime is not None:
+            runtime.add_time(
+                "hand_projection_lookup_seconds", time.perf_counter() - lookup_start
+            )
         
+        transform_start = time.perf_counter()
         g_r = R.from_quat(env._model.geom_quat[g_id], scalar_first=True).as_matrix().reshape(3, 3)
         g_t = env._model.geom_pos[g_id]
         
@@ -276,7 +286,14 @@ def project_to_hand(
         
         p_local = (pts[i] - g_t) @ g_r
         p_local = p_local.reshape(1, 3)
+        if runtime is not None:
+            runtime.add_time(
+                "hand_projection_transform_seconds",
+                time.perf_counter() - transform_start,
+            )
+        geom_start = time.perf_counter()
         if g_type == mujoco.mjtGeom.mjGEOM_BOX:
+            geom_name = "box"
             h = g_size[:3]
             q_local = np.clip(p_local, -h, h)
             d = np.maximum(h - np.abs(q_local), 0.)
@@ -288,11 +305,13 @@ def project_to_hand(
             # np.put_along_axis(n_local, k, np.sign(s), -1)
             # TODO: corner case
         elif g_type == mujoco.mjtGeom.mjGEOM_SPHERE:
+            geom_name = "sphere"
             r = g_size[0]
             d = np.linalg.norm(p_local, axis=-1, keepdims=True)
             q_local = p_local * (r / (d + 1e-9))
             # n_local = p_local / (d + 1e-9)
         elif g_type == mujoco.mjtGeom.mjGEOM_CYLINDER:
+            geom_name = "cylinder"
             r, h = g_size[0], g_size[1]
             xy = p_local[:, :2]
             z = p_local[:, 2:3]
@@ -310,6 +329,7 @@ def project_to_hand(
             final_z = np.where(k == 1, cap_proj_z, z_clipped)
             q_local = np.concatenate([final_xy, final_z], axis=-1)
         elif g_type == mujoco.mjtGeom.mjGEOM_CAPSULE:
+            geom_name = "capsule"
             r, h = g_size[0], g_size[1]
             xy = p_local[:, :2]
             z = p_local[:, 2]
@@ -326,15 +346,38 @@ def project_to_hand(
             q_cap = np.concatenate([xy_cap, z_cap[...,None]], axis=-1)
             q_local = np.where(to_side[..., None], q_side, q_cap)
         elif g_type == mujoco.mjtGeom.mjGEOM_MESH:
+            geom_name = "mesh"
             # mesh = meshes[g_id]
             # q_local, dist, _ = trimesh.proximity.closest_point(mesh, p_local)
             proxy = proxyes[g_id]
+            mesh_start = time.perf_counter()
             q_local, dist, _ = proxy.on_surface(p_local)
+            if runtime is not None:
+                runtime.add_time(
+                    "hand_projection_mesh_query_seconds",
+                    time.perf_counter() - mesh_start,
+                )
         else:
             raise NotImplementedError(f"geom type {g_type} not supported yet")
+        if runtime is not None:
+            runtime.increment(f"hand_projection_geom_{geom_name}_count")
+            runtime.add_time(
+                f"hand_projection_geom_{geom_name}_seconds",
+                time.perf_counter() - geom_start,
+            )
             
+        output_transform_start = time.perf_counter()
         q_world[i] = (q_local @ g_r.T + g_t).reshape(3)
         q_body[i] = ((q_world[i] - b_t) @ b_r).reshape(3)
+        if runtime is not None:
+            runtime.add_time(
+                "hand_projection_transform_seconds",
+                time.perf_counter() - output_transform_start,
+            )
+    if runtime is not None:
+        runtime.add_time(
+            "hand_projection_seconds", time.perf_counter() - projection_start
+        )
     return q_world, q_body
 
 
@@ -416,6 +459,7 @@ def init_worker():
     reset_worker_mesh_query_runtime()
 
 def _single_grasp_impl(param):
+    pipeline_start = time.perf_counter()
     input_path, cfg = param[0], param[1]
     if isinstance(cfg, dict):
         cfg = OmegaConf.create(cfg)
@@ -444,11 +488,18 @@ def _single_grasp_impl(param):
             obj_id = obj_id.replace("floating_", "") + "/floating"
         grasp_path = "/".join(parts[:-2] + [obj_id, parts[-1]])
     grasp_cfg, pregrasp_cfg = cfg.op.grasp, cfg.op.pregrasp
+    hand_projection_backend = getattr(grasp_cfg, "hand_projection_backend", "numpy")
+    if hand_projection_backend != "numpy":
+        raise ValueError(
+            f"Unknown hand_projection_backend={hand_projection_backend!r}; "
+            "production supports only 'numpy'"
+        )
     debug_path = grasp_path.replace(cfg.grasp_dir, cfg.debug_dir)
 
     input_load_start = time.perf_counter()
     grasp_data = np.load(input_path, allow_pickle=True).item()
     input_load_seconds = time.perf_counter() - input_load_start
+    scene_start = time.perf_counter()
     if cfg.legacy_api:
         key_map = {"evolution_num": "n_evo",
                   "hand_type": "hand_name",
@@ -486,6 +537,8 @@ def _single_grasp_impl(param):
         scene_cfg = grasp_data['scene_cfg']
     else:
         scene_cfg = load_scene_cfg(grasp_data["scene_path"])
+    scene_seconds = time.perf_counter() - scene_start
+    mujoco_init_start = time.perf_counter()
     sim_env = MuJoCo_OptEnv(
         hand_cfg=HandCfg(xml_path=cfg.hand.xml_path, freejoint=True),
         scene_cfg=scene_cfg,
@@ -495,9 +548,8 @@ def _single_grasp_impl(param):
     )
     sim_env.reset_qpos(grasp_data["grasp_qpos"][0])
     sim_env.set_obj_margin(grasp_cfg.cdist)
+    mujoco_init_seconds = time.perf_counter() - mujoco_init_start
     
-    qpsolver = ContactQPTorch(grasp_cfg.opt_miu_coef)
-
     grasp_filter = GraspFilter(grasp_cfg.filter, sim_env, f"{input_path} grasp")
     pregrasp_filter = GraspFilter(
         pregrasp_cfg.filter, sim_env, f"{input_path} pregrasp"
@@ -505,21 +557,40 @@ def _single_grasp_impl(param):
 
     # Generate grasp qpos
     hand_cbody, obj_cpn_w = grasp_data["hand_cbody"], grasp_data["obj_cpn_w"]
+    mesh_init_start = time.perf_counter()
     mesh_query = create_admm_object_mesh_query(
         grasp_data,
         cfg.legacy_api,
         grasp_cfg.mesh_query_backend,
         grasp_cfg.mesh_cache_size,
         device,
-        Path(cfg.log_dir) / "mesh_query_metrics",
+        None,
         lambda: load_obj_trimesh(grasp_data, cfg.legacy_api),
     )
+    mesh_init_seconds = time.perf_counter() - mesh_init_start
     runtime = mesh_query_runtime()
     runtime.add_time("input_load_seconds", input_load_seconds)
+    runtime.add_time("scene_config_seconds", scene_seconds)
+    runtime.add_time("mujoco_init_reset_seconds", mujoco_init_seconds)
+    runtime.add_time("mesh_query_init_seconds", mesh_init_seconds)
+    qp_init_start = time.perf_counter()
+    qpsolver = ContactQPTorch(
+        grasp_cfg.opt_miu_coef,
+        backend=getattr(grasp_cfg, "qp_backend", "clarabel_cpu"),
+        runtime_backend=getattr(grasp_cfg, "runtime_backend", "baseline"),
+        runtime=runtime,
+    )
+    runtime.add_time("qp_init_seconds", time.perf_counter() - qp_init_start)
+    hand_init_start = time.perf_counter()
     hand_cpn_w = grasp_data["hand_cpn_w"]
     hand_cpn_b = sim_env.transform_cpn_w2b(hand_cbody, grasp_data["hand_cpn_w"])
     hand_meshes = create_hand_trimesh(sim_env)
-    hand_proxyes = [trimesh.proximity.ProximityQuery(mesh) for mesh in hand_meshes]
+    hand_proxyes = [
+        trimesh.proximity.ProximityQuery(mesh) if mesh is not None else None
+        for mesh in hand_meshes
+    ]
+    runtime.add_time("hand_projection_init_seconds", time.perf_counter() - hand_init_start)
+    tensor_init_start = time.perf_counter()
     NC = len(hand_cpn_b)
     cp_o = torch.zeros((NC, 3), requires_grad=False)
     cp_h = torch.zeros((NC, 3), requires_grad=False)
@@ -532,13 +603,16 @@ def _single_grasp_impl(param):
     lam.zero_()
     rho = grasp_cfg.rho_admm
     alpha = grasp_cfg.lr_obj
+    runtime.add_time("admm_tensor_init_seconds", time.perf_counter() - tensor_init_start)
 
     terminated = False
+    admm_start = time.perf_counter()
     for iter in range(grasp_cfg.step):
         cp = torch.zeros((NC, 3), requires_grad=True)
         with torch.no_grad(): cp[:] = cp_o
         # ADMM step 1
         runtime.record_dtype("cp", cp)
+        object_step_start = time.perf_counter()
         _, _, tri_vert, tri_norm = mesh_query.query(cp.detach())
         for ii in range(grasp_cfg.step_obj):
             cp.grad = None
@@ -564,7 +638,8 @@ def _single_grasp_impl(param):
                     runtime.increment("qp_failure_count")
                     terminated = True
                     break
-            except:
+            except Exception:
+                logging.exception("QP backend failed")
                 runtime.increment("qp_failure_count")
                 terminated = True
                 break
@@ -573,7 +648,9 @@ def _single_grasp_impl(param):
             runtime.increment("h2d_transfer_count", 3)
             if grasp_cfg.square_res or cfg.hand_name == "shadow": # trick
                 res = res**2
+            backward_start = time.perf_counter()
             res.backward()
+            runtime.add_time("qp_backward_seconds", time.perf_counter() - backward_start)
             with torch.no_grad():
                 rho = grasp_cfg.rho_admm
                 cp.grad += rho * (cp - cp_h - lam)
@@ -587,28 +664,54 @@ def _single_grasp_impl(param):
                 else:
                     cp.copy_(closest)
                 cp_o[:] = cp
+        object_step_seconds = time.perf_counter() - object_step_start
+        runtime.add_time("admm_object_step_seconds", object_step_seconds)
         if terminated: break
         # ADMM step 2
+        hand_step_start = time.perf_counter()
         with torch.no_grad():
             cp = cp_o - lam
+            cp_cpu = None
             if not grasp_cfg.fix_hand_local_cp:
                 runtime.increment("d2h_transfer_count")
+                runtime.increment("d2h_transfer_bytes", cp.numel() * cp.element_size())
                 runtime.increment("cuda_sync_count")
-                _, tmp = project_to_hand(cp.detach().cpu().numpy(), hand_cbody, sim_env, hand_meshes, hand_proxyes, "collision")
+                _, tmp = project_to_hand(
+                    cp.detach().cpu().numpy(),
+                    hand_cbody,
+                    sim_env,
+                    hand_meshes,
+                    hand_proxyes,
+                    "collision",
+                    runtime=runtime,
+                )
                 hand_cpn_b[:, :3] = tmp
         for ii in range(grasp_cfg.step_hand):
-            runtime.increment("d2h_transfer_count")
-            runtime.increment("cuda_sync_count")
-            mujoco_start = time.perf_counter()
-            curr_diff = sim_env.apply_contact_forces_no_normal(hand_cbody, hand_cpn_b, cp.detach().cpu().numpy())
+            if cp_cpu is None:
+                transfer_start = time.perf_counter()
+                cp_cpu = cp.detach().cpu().numpy()
+                runtime.increment("d2h_transfer_count")
+                runtime.increment("d2h_transfer_bytes", cp.numel() * cp.element_size())
+                runtime.increment("cuda_sync_count")
+            apply_start = time.perf_counter()
+            curr_diff = sim_env.apply_contact_forces_no_normal(
+                hand_cbody, hand_cpn_b, cp_cpu
+            )
+            runtime.add_time("mujoco_apply_forces_seconds", time.perf_counter() - apply_start)
+            sim_step_start = time.perf_counter()
             sim_env.step_sim(grasp_cfg.substep)
-            runtime.add_time("mujoco_seconds", time.perf_counter() - mujoco_start)
+            sim_step_seconds = time.perf_counter() - sim_step_start
+            runtime.add_time("mujoco_step_seconds", sim_step_seconds)
+            runtime.add_time("mujoco_seconds", time.perf_counter() - apply_start)
             if ii == 0 or np.max(prev_diff - curr_diff) > 1e-4:
                 prev_diff = np.copy(curr_diff)
                 continue
             else:
                 prev_diff = np.copy(curr_diff)
+        hand_step_seconds = time.perf_counter() - hand_step_start
+        runtime.add_time("admm_hand_step_seconds", hand_step_seconds)
         # ADMM step 3
+        dual_start = time.perf_counter()
         with torch.no_grad():
             cpn_h = sim_env.transform_cpn_b2w(hand_cbody, hand_cpn_b)
             cp_h.copy_(torch.from_numpy(cpn_h[:, :3]))
@@ -618,8 +721,13 @@ def _single_grasp_impl(param):
             condition = lam_norm > 2e-2
             lam = lam + dist
             lam = torch.where(condition, 0., lam)
+        dual_seconds = time.perf_counter() - dual_start
+        runtime.add_time("admm_dual_update_seconds", dual_seconds)
+
+    runtime.add_time("admm_total_seconds", time.perf_counter() - admm_start)
 
     if terminated: # fallback
+        fallback_start = time.perf_counter()
         runtime.increment("terminated_count")
         sim_env.reset_qpos(grasp_data["grasp_qpos"][0])
         hand_cbody, obj_cpn_w = grasp_data["hand_cbody"], grasp_data["obj_cpn_w"]
@@ -634,21 +742,28 @@ def _single_grasp_impl(param):
                 prev_diff = np.copy(curr_diff)
             if grasp_filter.early_stop():
                 break
+        runtime.add_time("fallback_seconds", time.perf_counter() - fallback_start)
     
     grasp_data["grasp_qpos"] = np_array32(sim_env.get_hand_qpos())[None]
 
+    filter_start = time.perf_counter()
     succ_flag, ho_c = grasp_filter.forward(grasp_data)
+    runtime.add_time("grasp_filter_seconds", time.perf_counter() - filter_start)
     grasp_data["ho_c"] = ho_c
     if not succ_flag:
         runtime.increment("grasp_filter_failure_count")
+        debug_start = time.perf_counter()
         sim_env.save_debug(debug_path)
+        runtime.add_time("debug_save_seconds", time.perf_counter() - debug_start)
         return input_path
 
     # Generate squeeze qpos
+    squeeze_start = time.perf_counter()
     squeeze_qpos = sim_env.get_squeeze_qpos(
         grasp_data["grasp_qpos"][0], ho_c["bn1"], ho_c["pos"], ho_c["wrench"]
     )
     grasp_data["squeeze_qpos"] = np_array32(squeeze_qpos)[None]
+    runtime.add_time("squeeze_qpos_seconds", time.perf_counter() - squeeze_start)
 
     # Update contact information in template
     if cfg.tmpl_upd_mode == "orig":
@@ -676,6 +791,7 @@ def _single_grasp_impl(param):
 
     # Generate pregrasp qpos list
     if pregrasp_cfg:
+        pregrasp_start = time.perf_counter()
         pregrasp_lst, n_interval = [], 2
         for ii in range(pregrasp_cfg.step):
             curr_margin = pregrasp_cfg.cdist * min((ii + 1) / pregrasp_cfg.step * 2, 1)
@@ -688,30 +804,39 @@ def _single_grasp_impl(param):
                     break
 
         succ_flag, _ = pregrasp_filter.forward(None)
+        runtime.add_time("pregrasp_seconds", time.perf_counter() - pregrasp_start)
         if not succ_flag:
             runtime.increment("pregrasp_filter_failure_count")
+            debug_start = time.perf_counter()
             sim_env.save_debug(debug_path)
+            runtime.add_time("debug_save_seconds", time.perf_counter() - debug_start)
             return input_path
 
         pregrasp_qpos = np.stack(pregrasp_lst, axis=0)[::-n_interval]
         grasp_data["pregrasp_qpos"] = np_array32(pregrasp_qpos)
 
     output_start = time.perf_counter()
+    debug_start = time.perf_counter()
     sim_env.save_debug(debug_path)
+    runtime.add_time("debug_save_seconds", time.perf_counter() - debug_start)
     os.makedirs(os.path.dirname(grasp_path), exist_ok=True)
     grasp_data["n_evo"] += 1
     np.save(grasp_path, grasp_data)
     runtime.increment("successful_grasp_count")
     runtime.add_time("output_io_seconds", time.perf_counter() - output_start)
+    runtime.add_time("pipeline_body_seconds", time.perf_counter() - pipeline_start)
     logging.debug(f"save to {grasp_path}")
     return input_path
 
 
 @safe_wrapper
 def _single_grasp(param):
+    start = time.perf_counter()
     try:
         return _single_grasp_impl(param)
     finally:
+        elapsed = time.perf_counter() - start
+        mesh_query_runtime().add_time("input_wall_seconds", elapsed)
         mesh_query_runtime().flush()
 
 

@@ -1,115 +1,254 @@
-# Dexonomy
+# Dexonomy GPU
 
-[Project Page](https://pku-epic.github.io/Dexonomy) | [Paper](https://arxiv.org/abs/2504.18829) | [Dataset](https://huggingface.co/datasets/JiayiChenPKU/Dexonomy/tree/main) | [Learning](https://github.com/JYChen18/DexLearn)
+This project extends the upstream [Dexonomy](https://github.com/JYChen18/Dexonomy) pipeline for large-scale dexterous grasp generation. Starting from a small set of human-authored templates, it generates contact-rich, penetration-free, and physically plausible grasps while preserving the original GraspADMM formulation, QP definition, filtering rules, and MuJoCo simulation.
 
-## Overview
+This repository adds the Sharpa hand with 33 grasp templates, GPU object-mesh queries through Warp, deterministic manifest sharding, single-node multi-GPU execution, and an exact cache for static QP data. The recommended configuration sustains 23.641 inputs/s on 4×H200. See [GPU acceleration design](ACCELERATION.md) for the implementation and correctness boundaries.
 
-<div style="text-align: center;">
-    <img src="img/teaser.png" width=100% >
-</div>
+## What it can do
 
-Our algorithm synthesizes **contact-rich, penetration-free, and physically plausible** dexterous grasps for:
-- Any grasp type
-- Any object
-- Any articulated hand
+The algorithm maps grasp templates to objects, refines hand poses with GraspADMM, and evaluates the results in MuJoCo. The additions in this repository make that workflow practical for Sharpa and large production datasets.
 
-All starting from just **one** human-annotated template *per hand and grasp type*.
+- Convert hand annotations into initialization templates.
+- Generate hand-object initializations from scene configurations.
+- Optimize contact points, palm poses, and joint positions with GraspADMM.
+- Evaluate grasps and retain successful samples.
+- Export hands, objects, and contact geometry as OBJ files.
+- Split large initialization manifests across GPUs and verify merged outputs.
 
-## Supported Features
-- Hands: Shadow, Allegro, Leap, MANO, Unitree_G1
-- Object Scenes: Single (floating & tabletop), Clustered (light clutter)
-- Object Assets: Rigid objects (ShapeNet & Objaverse), Articulated objects (PartNet)
-- Physics Simulator: MuJoCo
-- Grasping Trajectory Synthesis: cuRobo integration
+## Relationship to upstream Dexonomy
 
-TODO: add scene_cfg examples for articulated objects, clutter scenes, and other tasks.
+The [Dexonomy project page](https://pku-epic.github.io/Dexonomy/) links to the original paper, demonstrations, and related work. The upstream authors also publish the [paper](https://arxiv.org/abs/2504.18829) and [dataset](https://huggingface.co/datasets/JiayiChenPKU/Dexonomy/tree/main).
 
+This repository is not an official upstream release. It changes execution backends and scheduling, not the grasp optimization problem. For an introduction to GraspADMM, see [getting_started/3_ADMM.md](getting_started/3_ADMM.md).
 
 ## Installation
-Our code is tested on **Ubuntu 20.04** with **NVIDIA RTX 3090** GPUs. The provided
-Conda environment also targets **Ubuntu 24.04 + RTX 50-series (Blackwell)** GPUs
-using the PyTorch CUDA 12.8 wheel. It requires an NVIDIA Linux driver version of
-at least 570.26.
+
+The recommended environment is defined in [environment.yml](environment.yml). It uses Python 3.10, installs the CUDA 12.8 PyTorch build, and installs Dexonomy in editable mode.
 
 ```bash
 git submodule update --init --recursive --progress
-
 PYTHONNOUSERSITE=1 conda env create -f environment.yml
 conda activate dexonomy
 ```
 
-To update an existing environment instead:
+[uv.lock](uv.lock) provides an optional Python 3.12 dependency lock:
 
 ```bash
-PYTHONNOUSERSITE=1 conda env update -n dexonomy -f environment.yml
+uv sync --python 3.12
 ```
 
-Verify that both PyTorch and Warp can see the GPU:
+Check the NVIDIA driver, PyTorch CUDA runtime, and Warp installation:
 
 ```bash
-python -c "import torch, warp as wp; wp.init(); print(torch.__version__, torch.cuda.get_device_name(), torch.cuda.get_device_capability())"
+nvidia-smi
+python -c "import torch, warp as wp; wp.init(); print(torch.__version__, torch.version.cuda, torch.cuda.get_device_name(0), wp.__version__)"
 ```
 
-(Optional) BODex is only used for collision-free grasping trajectory synthesis. Currently, we only provide support for UR10e + shadow hand.
-Building BODex also requires a system CUDA 12.8 toolkit (`nvcc --version`), in
-addition to the CUDA runtime bundled with PyTorch.
+The PyTorch wheel includes its CUDA runtime, but the host still needs a compatible NVIDIA driver. Standard grasp generation does not require a system `nvcc`; a complete CUDA toolkit is only needed when compiling optional CUDA extensions such as BODex. Package versions are defined in [pyproject.toml](pyproject.toml).
+
+## Preparing assets
+
+Large object assets and generated data are not distributed with the repository. Use the following layout:
+
+```text
+assets/
+├── hand/sharpa/        # MJCF, body groups, keypoints, annotations, 33 templates
+├── object/DGN_5k/      # processed_data, scene_cfg, valid_split
+└── raw/                # optional raw downloads or custom data
+manifests/              # production manifests and their shards
+```
+
+Download the preprocessed objects from the [upstream dataset](https://huggingface.co/datasets/JiayiChenPKU/Dexonomy/tree/main) and place them under `assets/object/`. By default, initialization reads `assets/object/DGN_5k/scene_cfg/**/floating/*.npy`. Each scene configuration is a NumPy dictionary whose mesh `file_path`, `scale`, `pose`, and task object must be valid.
+
+In a production manifest, `path` is relative to the source `init_data` root. Including `sha256` is strongly recommended:
+
+```json
+{
+  "schema_version": 1,
+  "entries": [
+    {"path": "1_Large_Diameter/object/0.npy", "sha256": "..."}
+  ]
+}
+```
+
+## Quick start
+
+The repository already contains all 33 Sharpa templates. If you edit the source annotations, regenerate them with:
 
 ```bash
-cd third_party/BODex
-git lfs pull
-# install BODex
-pip install -e . --no-build-isolation
-# link to dexonomy's object folder
-ln -s ../../../../../../assets/object src/curobo/content/assets/object  
-cd ...
+dexrun op=tmpl hand=sharpa
 ```
 
-## Quick Start
-### 1. Prepare Object Assets 
+The following example uses one `exp_name` from initialization through visualization. First, generate a small initialization set for one template:
 
-Download our pre-processed object assets `DGN_5k_processed.zip` from [Hugging Face](https://huggingface.co/datasets/JiayiChenPKU/Dexonomy), and organize the unzipped folders as below. 
-```
-assets/object/DGN_5k
-|- processed_data
-|  |- core_bottle_1a7ba1f4c892e2da30711cdbdbc73924
-|  |_ ...
-|- scene_cfg
-|  |- core_bottle_1a7ba1f4c892e2da30711cdbdbc73924
-|  |_ ...
-|- valid_split
-|  |- all.json
-|  |_ ...
-```
-Alternatively, you can pre-process your own object assets using [MeshProcess](https://github.com/JYChen18/MeshProcess).
-
-### 2. Synthesize Grasps
-Run the following commands to synthesize grasps for a specific grasp type:
 ```bash
-dexrun op=tmpl  # Convert human annotations to valid templates
-dexsyn 'tmpl_name=[1_Large_Diameter]' # Run the script for complete synthesis pipeline
+dexrun op=init hand=sharpa exp_name=sharpa_demo \
+  tmpl_name=1_Large_Diameter 'init_gpu=[0]' \
+  n_worker=4 op.object.n_cfg=20
 ```
-where `dexrun` is the alias for `python -m dexonomy.main` and `dexsyn` is the alias for `python -m dexonomy.script`.
 
-## Tutorial
-For a detailed walkthrough of **template annotation** and **code usage**, please refer to [getting_started](https://github.com/JYChen18/Dexonomy/tree/main/getting_started).
+Refine those initializations on one GPU:
 
-## License
-
-This work and the dataset are licensed under [CC BY-NC 4.0][cc-by-nc].
-
-[![CC BY-NC 4.0][cc-by-nc-image]][cc-by-nc]
-
-[cc-by-nc]: https://creativecommons.org/licenses/by-nc/4.0/
-[cc-by-nc-image]: https://licensebuttons.net/l/by-nc/4.0/88x31.png
-
-## Citation
-
-If you find this work useful for your research, please consider citing:
+```bash
+dexrun op=grasp_admm hand=sharpa exp_name=sharpa_demo \
+  op.grasp.device=cuda 'op.grasp.gpus=[0]' \
+  op.grasp.process_per_gpu=4 \
+  op.grasp.mesh_query_backend=warp_raw \
+  op.grasp.hand_projection_backend=numpy \
+  op.grasp.qp_backend=clarabel_cpu \
+  op.grasp.runtime_backend=exact_cache \
+  op.grasp.step=100
 ```
+
+Evaluate the grasps, export the final GraspADMM poses, and browse the resulting OBJ files:
+
+```bash
+dexrun op=eval hand=sharpa exp_name=sharpa_demo n_worker=4
+dexrun op=v3d hand=sharpa exp_name=sharpa_demo op.data=grasp n_worker=4
+python dexonomy/visualize_obj.py output/sharpa_demo_sharpa/vis_3d/grasp
+```
+
+`output/sharpa_demo_sharpa/init_data` contains initializations, while `grasp_data` contains optimized grasps. They are not interchangeable: `op.data=init` exports the initial pose, and `op.data=grasp` exports the final GraspADMM result.
+
+`dexrun` executes one operation at a time. `dexsyn_admm` is the full pipeline entry point that continuously connects initialization, GraspADMM, and evaluation; it is useful for a small number of templates. Large production runs use the manifest workflow below and do not rely on processes waiting on one another's logs.
+
+## Multi-GPU production
+
+Resource allocation is separate from Dexonomy execution, but manifest sharding and generation form one continuous compute-node workflow. `tools/run_multi_gpu_production.sh` performs the following steps inside an existing Slurm allocation:
+
+```text
+create shards → verify shards → grasp → eval → verify outputs → merge → verify merged output
+```
+
+This keeps all large `.npy`, scene-config, and mesh-locality scans off the login node. The following settings configure all four H200 GPUs on `crane7`; manifest and runtime paths have defaults that can be overridden when needed:
+
+```bash
+export NODE=crane7
+export GPU_COUNT=4
+export SLURM_MEMORY=700G
+export RUN_NAME=sharpa_h200_4gpu_001
+export MANIFEST="${MANIFEST:-manifests/all.json}"
+export MANIFEST_SHARD_DIR="${MANIFEST_SHARD_DIR:-manifests/${RUN_NAME}}"
+export SOURCE_INIT_ROOT="${SOURCE_INIT_ROOT:-output/production_source/init_data}"
+export WORKERS_PER_GPU="${WORKERS_PER_GPU:-12}"
+export MESH_CACHE_SIZE="${MESH_CACHE_SIZE:-32}"
+export DEXONOMY_UTILITY_CPUS="${DEXONOMY_UTILITY_CPUS:-4}"
+```
+
+| Parameter | Example/default | Purpose |
+|---|---|---|
+| `NODE` | `crane7` | Slurm node selected by `--nodelist`; change it when running elsewhere. |
+| `GPU_COUNT` | `4` | Number of GPUs, manifest shards, and one-GPU Slurm tasks. |
+| `SLURM_MEMORY` | `700G` | Total host memory requested for the job. |
+| `RUN_NAME` | `sharpa_h200_4gpu_001` | Unique output namespace for this production run. |
+| `MANIFEST` | `manifests/all.json` | Master list of initialization inputs. |
+| `MANIFEST_SHARD_DIR` | `manifests/${RUN_NAME}` | Destination for `gpu_0.json` through `gpu_3.json`. |
+| `SOURCE_INIT_ROOT` | `output/production_source/init_data` | Root used to resolve relative paths in the manifest. |
+| `WORKERS_PER_GPU` | `12` | Worker processes started inside each one-GPU task. |
+| `MESH_CACHE_SIZE` | `32` | Maximum number of Warp mesh entries cached by each worker. |
+| `DEXONOMY_UTILITY_CPUS` | `4` | CPUs assigned to sharding, verification, and merge `srun` steps. |
+
+### Interactive allocation
+
+Request resources first:
+
+```bash
+salloc \
+  --nodes=1 \
+  --nodelist="$NODE" \
+  --gres="gpu:${GPU_COUNT}" \
+  --cpus-per-task="$((GPU_COUNT * 16))" \
+  --mem="$SLURM_MEMORY" \
+  --exclusive \
+  --time=07-00:00:00
+```
+
+Then start the complete workflow from the allocation shell:
+
+```bash
+tools/run_multi_gpu_production.sh "$RUN_NAME" "$GPU_COUNT"
+```
+
+### Non-interactive submission
+
+The same runner can be submitted as a batch job. `--export=ALL` forwards the variables defined above, while `--wrap` starts the continuous workflow only after Slurm grants the allocation:
+
+```bash
+sbatch \
+  --job-name="dexonomy-${RUN_NAME}" \
+  --nodes=1 \
+  --nodelist="$NODE" \
+  --gres="gpu:${GPU_COUNT}" \
+  --cpus-per-task="$((GPU_COUNT * 16))" \
+  --mem="$SLURM_MEMORY" \
+  --exclusive \
+  --time=07-00:00:00 \
+  --export=ALL \
+  --wrap='tools/run_multi_gpu_production.sh "$RUN_NAME" "$GPU_COUNT"'
+```
+
+The runner sends sharding, verification, and merge work to the allocated compute node as CPU-only `srun` steps, even when an interactive `salloc` shell remains on the login host. It then creates one independent one-GPU task per device with 12 workers per task. Each GPU task sees its assigned device as logical `cuda:0`; there is no NCCL traffic or cross-GPU tensor sharing. Existing shards are reused only after their exact union has been verified. Use a new `RUN_NAME` for every independent production run to avoid mixing outputs.
+
+```text
+mesh_query_backend=warp_raw
+mesh_cache_size=32
+hand_projection_backend=numpy
+qp_backend=clarabel_cpu
+runtime_backend=exact_cache
+gpu_count=<allocated GPU count>
+process_per_gpu=12
+schedule=unordered
+```
+
+## Outputs and resume behavior
+
+A local run writes to `output/<EXP_NAME>_sharpa/` by default:
+
+- `init_data/` contains initialization samples.
+- `grasp_data/` contains optimized grasps.
+- `succ_grasp/` contains the subset accepted by evaluation.
+- `vis_3d/` contains exported OBJ files.
+- `debug/` contains MuJoCo diagnostics.
+- `log/` contains operation logs and processed-path records.
+
+Production shards are written to `output/production_runs/<RUN_NAME>/shards/gpu_<RANK>/`; merged output goes to `output/production_runs/<RUN_NAME>/merged/`.
+
+With `skip_done=true`, `init` skips a batch when matching initialization output already exists. `grasp_admm` and `eval` resume from inputs recorded in their respective `path_log.txt`; they do not infer success merely from the presence of an output file. Production staging verifies manifest checksums. The continuous runner automatically verifies shard outputs, performs a checksum-safe resumable merge, and verifies the merged tree. Any missing input, duplicate, empty file, or checksum conflict stops the workflow.
+
+The verifier requires `init_data` to match the manifest exactly and checks for duplicate or empty files. It does not require every input to produce a valid grasp. Count each output category with:
+
+```bash
+find output/production_runs/<RUN_NAME>/shards -path '*/init_data/*.npy' -type f | wc -l
+find output/production_runs/<RUN_NAME>/shards -path '*/grasp_data/*.npy' -type f | wc -l
+find output/production_runs/<RUN_NAME>/shards -path '*/succ_grasp/*.npy' -type f | wc -l
+```
+
+## Visualization
+
+`dexrun op=v3d ... op.data=grasp` exports paired `_hand.obj` and `_obj.obj` files for each NumPy result. Use `op.data=init` instead when you explicitly want to inspect initializations.
+
+The viewer accepts either one OBJ file or a directory, which it scans recursively:
+
+```bash
+python dexonomy/visualize_obj.py path/to/sample_hand.obj
+python dexonomy/visualize_obj.py output/sharpa_demo_sharpa/vis_3d/grasp
+```
+
+In directory mode, press Enter or Space for the next grasp, P or Backspace for the previous grasp, and Q or Escape to quit. On a headless machine, add `--list` to print the discovered OBJ groups without opening a window.
+
+## Performance
+
+On the same 10k manifest, the upstream-style single-GPU Trimesh path took 2984 s. The recommended 4×H200 configuration took 423 s and sustained 23.641 inputs/s. These figures exclude queueing and shared-storage saturation; see [GPU acceleration design](ACCELERATION.md) for the full breakdown.
+
+## Citation and license
+
+This repository retains the attribution of the original Dexonomy authors. The project and dataset are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Downloaded object assets and submodules may have additional licenses that must be checked separately.
+
+```bibtex
 @article{chen2025dexonomy,
-        title={Dexonomy: Synthesizing All Dexterous Grasp Types in a Grasp Taxonomy},
-        author={Chen, Jiayi and Ke, Yubin and Peng, Lin and Wang, He},
-        journal={Robotics: Science and Systems},
-        year={2025}
-      }
+  title={Dexonomy: Synthesizing All Dexterous Grasp Types in a Grasp Taxonomy},
+  author={Chen, Jiayi and Ke, Yubin and Peng, Lin and Wang, He},
+  journal={Robotics: Science and Systems},
+  year={2025}
+}
 ```

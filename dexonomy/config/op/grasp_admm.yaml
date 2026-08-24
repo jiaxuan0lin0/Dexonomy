@@ -2,9 +2,12 @@ grasp:
   device: "cpu" # only cpu for now
   gpus: [0, 1, 2, 3] # only used when device is cuda
   process_per_gpu: 4 # only used when device is cuda
-  mesh_query_backend: trimesh # trimesh, warp_raw, or warp_refine_fp64
+  mesh_query_backend: trimesh # trimesh CPU fallback or warp_raw production
   mesh_cache_size: 32 # bounded process-local Warp mesh cache
   mesh_task_schedule: unordered # unordered or grouped worker-sticky mesh groups
+  hand_projection_backend: numpy # production-supported backend
+  qp_backend: clarabel_cpu # fresh Clarabel CPU solve
+  runtime_backend: baseline # baseline fallback or exact_cache production
   step: 50 # outer ADMM iterations, 100 for better quality
   substep: 10 # simulator substeps
   step_obj: 1 # object contact point steps in ADMM
