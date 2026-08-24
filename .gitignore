@@ -26,13 +26,22 @@ venv/
 .cache/
 
 # Generated experiment data and logs
-/output*/
+/output/
+/output_h200_*/
 /debug*/
 /.hydra/
 /runs/
 /wandb/
 /benchmark_artifacts/
-/slurm-*.out
+/profiler*/
+/telemetry*/
+*.nsys-rep
+*.qdrep
+*.sqlite
+slurm-*.out
+slurm-*.err
+/reports/
+/tmp/
 MUJOCO_LOG.TXT
 /task/
 
