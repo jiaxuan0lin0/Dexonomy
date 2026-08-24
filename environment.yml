@@ -1,4 +1,4 @@
-name: dexonomy
+name: dexonomy-gpu
 
 channels:
   - conda-forge

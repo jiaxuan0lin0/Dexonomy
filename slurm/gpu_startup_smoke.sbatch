@@ -14,7 +14,7 @@ set -euo pipefail
 gpu_count=${1:-3}
 expected_gpu=${2:-H100}
 repo=${DEXONOMY_REPO_ROOT:-.}
-python_bin=${DEXONOMY_PYTHON:-~/miniconda3/envs/dexonomy-h200/bin/python}
+python_bin=${DEXONOMY_PYTHON:-~/miniconda3/envs/dexonomy-gpu/bin/python}
 
 [[ "$gpu_count" =~ ^[0-9]+$ && "$gpu_count" -gt 0 ]] || { echo "invalid GPU_COUNT" >&2; exit 2; }
 cd "$repo"

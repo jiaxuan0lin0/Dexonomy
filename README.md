@@ -28,7 +28,16 @@ The recommended environment is defined in [environment.yml](environment.yml). It
 ```bash
 git submodule update --init --recursive --progress
 PYTHONNOUSERSITE=1 conda env create -f environment.yml
-conda activate dexonomy
+conda activate dexonomy-gpu
+```
+
+Alternatively, create a minimal Conda environment and install the same Python
+dependencies through [requirement.txt](requirement.txt):
+
+```bash
+conda create -n dexonomy-gpu -c conda-forge python=3.10 pip cmake ninja
+conda activate dexonomy-gpu
+python -m pip install -r requirement.txt
 ```
 
 [uv.lock](uv.lock) provides an optional Python 3.12 dependency lock:
@@ -70,6 +79,50 @@ In a production manifest, `path` is relative to the source `init_data` root. Inc
   ]
 }
 ```
+
+### Preparing production initializations
+
+`SOURCE_INIT_ROOT` is not an asset download. It is the output of Dexonomy's
+`init` operation. Generate it on an allocated compute node before starting the
+production grasp runner. The helper below distributes the 33 Sharpa templates
+across the allocated GPUs:
+
+```bash
+export GPU_COUNT="${GPU_COUNT:-4}"
+export SOURCE_SAVE_DIR=output/production_source
+export SOURCE_INIT_ROOT="${SOURCE_SAVE_DIR}/init_data"
+export INIT_N_CFG=100
+
+tools/run_multi_gpu_initialization.sh \
+  "$SOURCE_SAVE_DIR" \
+  "$GPU_COUNT" \
+  "$INIT_N_CFG"
+```
+
+`INIT_N_CFG=100` processes 100 scene configurations for every template and is
+appropriate for the first production run. Set `INIT_N_CFG=all` only when you
+intend to process every scene configuration matched by
+`assets/object/DGN_5k/scene_cfg/**/floating/*.npy`; this can create tens of
+millions of initialization files with the default five epochs.
+
+`MANIFEST` is a deterministic index of the generated initialization files. It
+is not `assets/object/DGN_5k/valid_split/all.json`, which contains object split
+metadata rather than initialization paths. Build the production manifest on
+the allocated compute node:
+
+```bash
+mkdir -p manifests
+python tools/build_init_manifest.py \
+  --source-root "$SOURCE_INIT_ROOT" \
+  --output manifests/all.json
+
+export MANIFEST=manifests/all.json
+```
+
+The builder stores each path relative to `SOURCE_INIT_ROOT` together with its
+SHA-256 checksum and writes the manifest atomically. It refuses to overwrite an
+existing manifest. For interruption-resistant large runs, prepare separate
+initialization roots and manifests for 50,000–100,000-input production chunks.
 
 ## Quick start
 
@@ -120,33 +173,51 @@ Resource allocation is separate from Dexonomy execution, but manifest sharding a
 create shards → verify shards → grasp → eval → verify outputs → merge → verify merged output
 ```
 
-This keeps all large `.npy`, scene-config, and mesh-locality scans off the login node. The following settings configure all four H200 GPUs on `crane7`; manifest and runtime paths have defaults that can be overridden when needed:
+When neither `SOURCE_INIT_ROOT` nor `MANIFEST` exists yet,
+`tools/run_multi_gpu_from_scratch.sh` prepends initialization and manifest
+construction to that workflow:
+
+```text
+initialize on all GPUs → build manifest → shard → grasp → eval → merge and verify
+```
+
+This keeps all large `.npy`, scene-config, and mesh-locality scans off the login node. Use the from-scratch wrapper to create the two inputs automatically, or prepare them separately with the commands above. The following settings configure all four H200 GPUs on `crane7`; manifest and runtime paths have defaults that can be overridden when needed:
 
 ```bash
 export NODE=crane7
 export GPU_COUNT=4
-export SLURM_MEMORY=700G
-export RUN_NAME=sharpa_h200_4gpu_001
+export SLURM_CPUS=128
+export SLURM_MEMORY=0
+export RUN_NAME=sharpa_crane7_4gpu_001
+export SOURCE_SAVE_DIR="${SOURCE_SAVE_DIR:-output/production_source}"
+export INIT_N_CFG="${INIT_N_CFG:-100}"
 export MANIFEST="${MANIFEST:-manifests/all.json}"
 export MANIFEST_SHARD_DIR="${MANIFEST_SHARD_DIR:-manifests/${RUN_NAME}}"
-export SOURCE_INIT_ROOT="${SOURCE_INIT_ROOT:-output/production_source/init_data}"
+export SOURCE_INIT_ROOT="${SOURCE_INIT_ROOT:-${SOURCE_SAVE_DIR}/init_data}"
 export WORKERS_PER_GPU="${WORKERS_PER_GPU:-12}"
 export MESH_CACHE_SIZE="${MESH_CACHE_SIZE:-32}"
 export DEXONOMY_UTILITY_CPUS="${DEXONOMY_UTILITY_CPUS:-4}"
+export DEXONOMY_REPO_ROOT="${DEXONOMY_REPO_ROOT:-.}"
+export DEXONOMY_PYTHON="${DEXONOMY_PYTHON:-${CONDA_PREFIX}/bin/python}"
+export DEXONOMY_DEXRUN="${DEXONOMY_DEXRUN:-${CONDA_PREFIX}/bin/dexrun}"
 ```
 
 | Parameter | Example/default | Purpose |
 |---|---|---|
 | `NODE` | `crane7` | Slurm node selected by `--nodelist`; change it when running elsewhere. |
 | `GPU_COUNT` | `4` | Number of GPUs, manifest shards, and one-GPU Slurm tasks. |
-| `SLURM_MEMORY` | `700G` | Total host memory requested for the job. |
-| `RUN_NAME` | `sharpa_h200_4gpu_001` | Unique output namespace for this production run. |
+| `SLURM_CPUS` | `128` | All logical CPUs configured on `crane7`; the validated runner actively assigns 16 to each GPU task. |
+| `SLURM_MEMORY` | `0` | Slurm notation for all memory available on the allocated node. |
+| `RUN_NAME` | `sharpa_crane7_4gpu_001` | Unique output namespace for this production run. |
+| `SOURCE_SAVE_DIR` | `output/production_source` | `save_dir` used by the initialization operation. |
+| `INIT_N_CFG` | `100` | Scene configurations processed per template; use `all` only for an intentional full initialization run. |
 | `MANIFEST` | `manifests/all.json` | Master list of initialization inputs. |
 | `MANIFEST_SHARD_DIR` | `manifests/${RUN_NAME}` | Destination for `gpu_0.json` through `gpu_3.json`. |
 | `SOURCE_INIT_ROOT` | `output/production_source/init_data` | Root used to resolve relative paths in the manifest. |
 | `WORKERS_PER_GPU` | `12` | Worker processes started inside each one-GPU task. |
 | `MESH_CACHE_SIZE` | `32` | Maximum number of Warp mesh entries cached by each worker. |
 | `DEXONOMY_UTILITY_CPUS` | `4` | CPUs assigned to sharding, verification, and merge `srun` steps. |
+| `DEXONOMY_REPO_ROOT` | `.` | Absolute repository path used by every Slurm step. |
 
 ### Interactive allocation
 
@@ -154,10 +225,12 @@ Request resources first:
 
 ```bash
 salloc \
+  --partition=debug \
   --nodes=1 \
   --nodelist="$NODE" \
   --gres="gpu:${GPU_COUNT}" \
-  --cpus-per-task="$((GPU_COUNT * 16))" \
+  --ntasks=1 \
+  --cpus-per-task="$SLURM_CPUS" \
   --mem="$SLURM_MEMORY" \
   --exclusive \
   --time=07-00:00:00
@@ -166,7 +239,7 @@ salloc \
 Then start the complete workflow from the allocation shell:
 
 ```bash
-tools/run_multi_gpu_production.sh "$RUN_NAME" "$GPU_COUNT"
+tools/run_multi_gpu_from_scratch.sh "$RUN_NAME" "$GPU_COUNT"
 ```
 
 ### Non-interactive submission
@@ -174,18 +247,30 @@ tools/run_multi_gpu_production.sh "$RUN_NAME" "$GPU_COUNT"
 The same runner can be submitted as a batch job. `--export=ALL` forwards the variables defined above, while `--wrap` starts the continuous workflow only after Slurm grants the allocation:
 
 ```bash
+mkdir -p "$DEXONOMY_REPO_ROOT/output/slurm_logs"
+
 sbatch \
   --job-name="dexonomy-${RUN_NAME}" \
+  --partition=debug \
   --nodes=1 \
   --nodelist="$NODE" \
   --gres="gpu:${GPU_COUNT}" \
-  --cpus-per-task="$((GPU_COUNT * 16))" \
+  --ntasks=1 \
+  --cpus-per-task="$SLURM_CPUS" \
   --mem="$SLURM_MEMORY" \
   --exclusive \
   --time=07-00:00:00 \
+  --chdir="$DEXONOMY_REPO_ROOT" \
+  --output="output/slurm_logs/%x-%j.out" \
+  --error="output/slurm_logs/%x-%j.err" \
   --export=ALL \
-  --wrap='tools/run_multi_gpu_production.sh "$RUN_NAME" "$GPU_COUNT"'
+  --wrap='tools/run_multi_gpu_from_scratch.sh "$RUN_NAME" "$GPU_COUNT"'
 ```
+
+The from-scratch wrapper creates initialization data and the manifest only when
+`MANIFEST` does not exist. On a later submission with the same paths, it reuses
+the atomic manifest and enters the production runner directly. If you prepared
+both inputs separately, call `tools/run_multi_gpu_production.sh` instead.
 
 The runner sends sharding, verification, and merge work to the allocated compute node as CPU-only `srun` steps, even when an interactive `salloc` shell remains on the login host. It then creates one independent one-GPU task per device with 12 workers per task. Each GPU task sees its assigned device as logical `cuda:0`; there is no NCCL traffic or cross-GPU tensor sharing. Existing shards are reused only after their exact union has been verified. Use a new `RUN_NAME` for every independent production run to avoid mixing outputs.
 
