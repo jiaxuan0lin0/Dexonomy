@@ -75,7 +75,6 @@ def main() -> None:
                 "op.grasp.device=cuda",
                 "op.grasp.gpus=[0]",
                 "op.grasp.mesh_query_backend=warp_raw",
-                "op.grasp.hand_projection_backend=numpy",
                 "op.grasp.qp_backend=clarabel_cpu",
                 "op.grasp.runtime_backend=exact_cache",
             ],
