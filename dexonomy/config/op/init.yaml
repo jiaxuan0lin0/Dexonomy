@@ -1,4 +1,5 @@
-epoch: 5
+epoch: 10
+epoch_offset: 0  # global epoch id offset for externally orchestrated epoch rounds
 device: "cuda"  # or "cpu"
 
 object:

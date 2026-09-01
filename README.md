@@ -147,7 +147,6 @@ dexrun op=grasp_admm hand=sharpa exp_name=sharpa_demo \
   op.grasp.device=cuda 'op.grasp.gpus=[0]' \
   op.grasp.process_per_gpu=4 \
   op.grasp.mesh_query_backend=warp_raw \
-  op.grasp.hand_projection_backend=numpy \
   op.grasp.qp_backend=clarabel_cpu \
   op.grasp.runtime_backend=exact_cache \
   op.grasp.step=100
@@ -277,13 +276,20 @@ The runner sends sharding, verification, and merge work to the allocated compute
 ```text
 mesh_query_backend=warp_raw
 mesh_cache_size=32
-hand_projection_backend=numpy
 qp_backend=clarabel_cpu
 runtime_backend=exact_cache
 gpu_count=<allocated GPU count>
 process_per_gpu=12
 schedule=unordered
 ```
+
+`clarabel_cpu` is the stable production/profile name and now executes a fresh
+direct Clarabel solve.  The former qpsolvers adapter is retained internally
+only as a zero-error validation oracle, so existing run markers remain
+resumable without carrying an experimental backend switch.
+
+Sharpa hand projection always uses the bitwise-validated vectorized path with
+an exact cached mesh query. It has no runtime backend switch.
 
 ## Outputs and resume behavior
 

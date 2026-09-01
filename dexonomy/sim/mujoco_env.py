@@ -1,3 +1,4 @@
+import copy
 import os
 from dataclasses import dataclass, field
 import logging
@@ -31,6 +32,19 @@ class MuJoCo_BaseEnv:
     ):
         self._cfg = sim_cfg
         self._spec = mujoco.MjSpec()
+        arena_memory_bytes = self._cfg.arena_memory_bytes
+        if arena_memory_bytes is not None:
+            if (
+                not isinstance(arena_memory_bytes, int)
+                or isinstance(arena_memory_bytes, bool)
+                or arena_memory_bytes <= 0
+            ):
+                raise ValueError("arena_memory_bytes must be a positive integer or None")
+            # This must be set on the root spec before any child model is
+            # attached and before compilation.  It changes only MjData arena
+            # capacity; scene geometry, contacts and solver settings are
+            # otherwise untouched.
+            self._spec.memory = arena_memory_bytes
         self._spec.meshdir = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
         self._spec.option.timestep = self._cfg.timestep
         self._spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
@@ -125,6 +139,47 @@ class MuJoCo_BaseEnv:
             self._debug_img = []
         return
 
+    def clone_compiled_model(self):
+        """Clone an initialized environment without recompiling its MjSpec.
+
+        ``copy.copy(MjModel)`` is backed by MuJoCo's model-copy operation: the
+        resulting model owns independent mutable arrays while preserving the
+        exact compiled layout.  Every clone also owns a fresh ``MjData`` and
+        independent Python/NumPy state.  This is intentionally unavailable for
+        viewer/renderer environments because those objects are tied to the
+        original model and graphics context.
+        """
+        if self._debug_view is not None or self._debug_render is not None:
+            raise RuntimeError(
+                "Compiled-model cloning is unavailable with debug_view or "
+                "debug_render enabled"
+            )
+
+        clone = object.__new__(type(self))
+        for name, value in self.__dict__.items():
+            if name in {"_model", "_data", "_spec"}:
+                continue
+            if name == "_cfg":
+                value = copy.deepcopy(value)
+            elif isinstance(value, np.ndarray):
+                value = value.copy()
+            elif isinstance(value, (list, dict, set)):
+                value = copy.deepcopy(value)
+            setattr(clone, name, value)
+
+        # The compiled model is copied, not shared: keyframes, margins and all
+        # other per-sample model mutations therefore cannot leak into the
+        # pristine cache entry or another sample.
+        clone._spec = None
+        clone._model = copy.copy(self._model)
+        clone._data = mujoco.MjData(clone._model)
+
+        # Reproduce the baseline constructor's initial reset/forward sequence.
+        # The caller still performs its normal sample reset immediately after
+        # acquiring the clone.
+        clone.reset_qpos(clone.get_hand_qpos(), set_ctrl=False)
+        return clone
+
     def _add_hand(
         self,
         xml_path: str,
@@ -133,9 +188,12 @@ class MuJoCo_BaseEnv:
         skip_table_cbody: list[str] | None,
     ):
         # Read hand xml
+        xml_path = os.path.abspath(xml_path)
         child_spec = mujoco.MjSpec.from_file(xml_path)
         for m in child_spec.meshes:
-            m.file = os.path.join(os.path.dirname(xml_path), child_spec.meshdir, m.file)
+            m.file = os.path.abspath(
+                os.path.join(os.path.dirname(xml_path), child_spec.meshdir, m.file)
+            )
         child_spec.meshdir = self._spec.meshdir
         self.n_hand_body = len(child_spec.bodies)
         for j in child_spec.joints:
@@ -173,9 +231,12 @@ class MuJoCo_BaseEnv:
         return
 
     def _add_rigid_object(self, name, xml_path, pose, scale, density=1000, **kwargs):
+        xml_path = os.path.abspath(xml_path)
         child_spec = mujoco.MjSpec.from_file(xml_path)
         for m in child_spec.meshes:
-            m.file = os.path.join(os.path.dirname(xml_path), child_spec.meshdir, m.file)
+            m.file = os.path.abspath(
+                os.path.join(os.path.dirname(xml_path), child_spec.meshdir, m.file)
+            )
         child_spec.meshdir = self._spec.meshdir
         for g in child_spec.geoms:
             if g.contype != 0:
@@ -201,9 +262,12 @@ class MuJoCo_BaseEnv:
     def _add_articulated_object(
         self, name, xml_path, pose, qpos, scale, fix_root, **kwargs
     ):
+        xml_path = os.path.abspath(xml_path)
         child_spec = mujoco.MjSpec.from_file(xml_path)
         for m in child_spec.meshes:
-            m.file = os.path.join(os.path.dirname(xml_path), child_spec.meshdir, m.file)
+            m.file = os.path.abspath(
+                os.path.join(os.path.dirname(xml_path), child_spec.meshdir, m.file)
+            )
         child_spec.meshdir = self._spec.meshdir
         for g in child_spec.geoms:
             if g.contype != 0:
@@ -510,6 +574,7 @@ class MuJoCo_BaseEnv:
 @dataclass
 class MuJoCo_OptCfg(SimCfg):
     obj_freejoint: bool = False
+    arena_memory_bytes: int | None = 32 * 1024 * 1024
     hand_mocap_solimp: list[float] = field(
         default_factory=lambda: [0.01, 0.095, 1, 0.5, 2]
     )  # looser constraints

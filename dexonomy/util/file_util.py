@@ -90,6 +90,15 @@ def _safe_wrapper_func(func, param):
     except Exception as e:
         error_traceback = traceback.format_exc()
         logging.warning(f"{error_traceback}")
+        cfg = param[1] if isinstance(param, (tuple, list)) and len(param) > 1 else None
+        if isinstance(cfg, dict):
+            strict_worker_errors = bool(cfg.get("strict_worker_errors", False))
+        else:
+            strict_worker_errors = bool(
+                getattr(cfg, "strict_worker_errors", False) if cfg is not None else False
+            )
+        if strict_worker_errors:
+            raise
         return param[0]
 
 

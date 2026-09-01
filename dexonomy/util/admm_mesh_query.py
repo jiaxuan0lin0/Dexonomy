@@ -11,9 +11,10 @@ import json
 import os
 import time
 from collections import OrderedDict
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterator
 
 import numpy as np
 import torch
@@ -24,6 +25,15 @@ from dexonomy.util.warp_util import WarpMeshClosest
 
 
 MESH_QUERY_BACKENDS = ("trimesh", "warp_raw")
+_UNSET_METRICS_DIR = object()
+
+
+@dataclass
+class _DeferredFlushState:
+    depth: int = 0
+    requested: bool = False
+    metrics_dir: object | Path | None = _UNSET_METRICS_DIR
+    runtime: object | None = None
 
 
 def _canonical_tuple(value) -> tuple:
@@ -96,6 +106,20 @@ class WorkerMeshQueryRuntime:
         self.dtypes: dict[str, list[dict[str, object]]] = {}
         self.histograms: dict[str, dict[int, int]] = {}
         self.float_stats: dict[str, dict[str, float | int]] = {}
+        # ``flush`` remains eager unless a complete SceneTaskChunk owns a
+        # scope.  The state is process-local, like the rest of this runtime.
+        # Do not retain the owner while no scope is active.  Mesh runtimes can
+        # own Warp/CUDA buffers; a runtime -> state -> runtime cycle would
+        # delay their release after the lazy worker reset until cyclic GC.
+        self._deferred_flush = _DeferredFlushState()
+
+    @staticmethod
+    def _canonical_metrics_dir(metrics_dir: Path | None) -> Path | None:
+        if metrics_dir is None:
+            return None
+        # All production paths are already absolute.  ``abspath`` also keeps
+        # this invariant check free of filesystem reads on shared storage.
+        return Path(os.path.abspath(os.fspath(metrics_dir)))
 
     def configure(self, backend: str, cache_size: int, metrics_dir: Path | None) -> None:
         if backend not in MESH_QUERY_BACKENDS:
@@ -105,6 +129,14 @@ class WorkerMeshQueryRuntime:
             )
         if cache_size < 1:
             raise ValueError("mesh_cache_size must be at least 1")
+        canonical_metrics_dir = self._canonical_metrics_dir(metrics_dir)
+        state = self._deferred_flush
+        if state.depth and state.requested:
+            if canonical_metrics_dir != state.metrics_dir:
+                raise RuntimeError(
+                    "runtime_metrics_dir cannot change after a deferred "
+                    "flush request in the same scene scope"
+                )
         if self.backend is not None and self.backend != backend:
             self.cache.clear()
         self.backend = backend
@@ -181,7 +213,7 @@ class WorkerMeshQueryRuntime:
             self.increment("cache_eviction")
         return entry
 
-    def flush(self) -> None:
+    def _flush_now(self) -> None:
         if self.metrics_dir is None:
             return
         self.metrics_dir.mkdir(parents=True, exist_ok=True)
@@ -229,13 +261,114 @@ class WorkerMeshQueryRuntime:
         temporary.write_text(json.dumps(report, indent=2) + "\n")
         temporary.replace(output)
 
+    def flush(self) -> None:
+        """Materialize metrics now, or request one outer-scope commit."""
+
+        state = self._deferred_flush
+        if state.depth:
+            canonical_metrics_dir = self._canonical_metrics_dir(self.metrics_dir)
+            if not state.requested:
+                state.requested = True
+                state.metrics_dir = canonical_metrics_dir
+            elif canonical_metrics_dir != state.metrics_dir:
+                raise RuntimeError(
+                    "runtime_metrics_dir changed during a deferred scene scope"
+                )
+            return
+        self._flush_now()
+
+    @contextmanager
+    def defer_flush(self) -> Iterator["WorkerMeshQueryRuntime"]:
+        """Coalesce logical flushes until the outermost scope exits.
+
+        State is restored before the physical write, so an I/O failure cannot
+        leave this persistent worker permanently deferred.  If computation
+        and final materialization both fail, the computation error remains the
+        primary exception and carries the materialization failure as a note.
+        """
+
+        state = self._deferred_flush
+        outermost = state.depth == 0
+        if outermost:
+            if state.requested or state.metrics_dir is not _UNSET_METRICS_DIR:
+                raise RuntimeError("stale deferred flush state")
+            state.runtime = self
+        state.depth += 1
+        body_error: BaseException | None = None
+        try:
+            yield self
+        except BaseException as error:
+            body_error = error
+            raise
+        finally:
+            state.depth -= 1
+            if outermost:
+                requested = state.requested
+                requested_metrics_dir = state.metrics_dir
+                flush_runtime = state.runtime
+                # Restore eager behavior before attempting filesystem I/O.
+                state.requested = False
+                state.metrics_dir = _UNSET_METRICS_DIR
+                state.runtime = None
+                try:
+                    if requested:
+                        if not isinstance(flush_runtime, WorkerMeshQueryRuntime):
+                            raise RuntimeError(
+                                "deferred flush lost its process-local runtime"
+                            )
+                        current_metrics_dir = self._canonical_metrics_dir(
+                            flush_runtime.metrics_dir
+                        )
+                        if current_metrics_dir != requested_metrics_dir:
+                            raise RuntimeError(
+                                "runtime_metrics_dir changed before the final "
+                                "deferred scene flush"
+                            )
+                        flush_runtime._flush_now()
+                except BaseException as flush_error:
+                    if body_error is None:
+                        raise
+                    # Diagnostics are best-effort: even an exception object
+                    # with a hostile ``__setattr__``/``add_note`` must not
+                    # replace the computation failure that was already raised.
+                    try:
+                        setattr(
+                            body_error,
+                            "deferred_metrics_flush_error",
+                            flush_error,
+                        )
+                    except BaseException:
+                        pass
+                    try:
+                        add_note = getattr(body_error, "add_note", None)
+                        if add_note is not None:
+                            add_note(
+                                "final deferred metrics flush also failed: "
+                                f"{type(flush_error).__name__}: {flush_error}"
+                            )
+                    except BaseException:
+                        pass
+
 
 _RUNTIME = WorkerMeshQueryRuntime()
 
 
 def reset_worker_mesh_query_runtime() -> None:
     global _RUNTIME
-    _RUNTIME = WorkerMeshQueryRuntime()
+    previous = _RUNTIME
+    replacement = WorkerMeshQueryRuntime()
+    state = previous._deferred_flush
+    if state.depth:
+        # The first CUDA scene initializes lazily inside its already-open
+        # scope.  Preserve that scope across the intentional runtime reset so
+        # its later logical flushes and final commit target the replacement.
+        if state.requested:
+            raise RuntimeError(
+                "cannot reset mesh-query runtime after a deferred flush request"
+            )
+        replacement._deferred_flush = state
+        state.runtime = replacement
+    _RUNTIME = replacement
 
 
 def mesh_query_runtime() -> WorkerMeshQueryRuntime:

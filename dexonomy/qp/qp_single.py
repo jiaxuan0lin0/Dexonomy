@@ -1,16 +1,40 @@
 import numpy as np
 import torch
+import clarabel
 from qpsolvers import solve_qp
 import scipy
 import time
+import warnings
+from qpsolvers.exceptions import ProblemError
 # import cvxpy as cp
 # from cvxpylayers.torch import CvxpyLayer
 
 from dexonomy.util.np_util import np_normalize_vector, np_normal_to_rot
 _PROCESS_CONSTRAINT_CACHE = {}
 
-QP_BACKENDS = ("clarabel_cpu",)
+QP_BACKENDS = ("clarabel_cpu", "clarabel_direct", "clarabel_shadow")
 RUNTIME_BACKENDS = ("baseline", "exact_cache")
+_QP_CUDA_GRAPH_MAX_CONTACT_GRAPHS = 12
+
+
+class QPShadowMismatch(RuntimeError):
+    """Hard validation failure propagated through multiprocessing workers.
+
+    This must remain an ``Exception`` subclass: ``multiprocessing.Pool`` only
+    serializes exceptions caught by its worker loop.  ``strict_worker_errors``
+    makes ``safe_wrapper`` re-raise it, after which the pool can reliably
+    deliver it to the parent instead of silently losing the task result.
+    """
+
+
+class QPExactCudaGraphFailure(RuntimeError):
+    """Internal failure from an exact CUDA-Graph primitive.
+
+    ``ContactQPTorch.solve`` catches this together with deferred CUDA replay
+    errors and recomputes the affected island through the historical eager
+    single-sample path.  Lower-level validation/prototype callers may still
+    use the exception to identify a graph failure precisely.
+    """
 
 
 class ContactQP:
@@ -170,9 +194,82 @@ def torch_normal_to_rot(normals: torch.Tensor):
     rot = torch.stack([z_axis, x_axis, y_axis], dim=-1) 
     return rot
 
+def _solve_qp_qpsolvers_reference(
+        P_matrix, q_matrix, G_matrix, h_matrix, solver_type,
+    ):
+    """Historical qpsolvers adapter retained only as a validation oracle."""
+
+    return solve_qp(
+        P=scipy.sparse.csc_matrix(P_matrix),
+        q=q_matrix,
+        G=scipy.sparse.csc_matrix(G_matrix),
+        h=h_matrix,
+        solver=solver_type,
+    )
+
+
+def _solve_qp_clarabel_fresh(
+        P_matrix, q_matrix, G_matrix, h_matrix, solver_type,
+        G_matrix_sparse=None,
+    ):
+    """Fresh direct Clarabel solve matching the historical adapter exactly."""
+
+    if solver_type != "clarabel":
+        raise ValueError(
+            "The direct Clarabel production backend requires solver_type='clarabel'"
+        )
+    # Clarabel reads only the upper triangle of P.  Passing the explicit
+    # triangle reproduces qpsolvers' Clarabel problem exactly while avoiding
+    # its generic Problem/Solution conversion layer.
+    P_upper = scipy.sparse.triu(
+        scipy.sparse.csc_matrix(P_matrix), format="csc"
+    )
+    if G_matrix_sparse is None:
+        G_matrix_sparse = scipy.sparse.csc_matrix(G_matrix)
+    settings = clarabel.DefaultSettings()
+    settings.verbose = False
+    try:
+        solver = clarabel.DefaultSolver(
+            P_upper,
+            q_matrix,
+            G_matrix_sparse,
+            h_matrix,
+            [clarabel.NonnegativeConeT(h_matrix.shape[0])],
+            settings,
+        )
+    except BaseException as error:
+        # qpsolvers wraps Clarabel's PyO3 panic exception so callers can
+        # handle it through the ordinary Exception path.  Preserve its exact
+        # public exception type and message in the direct implementation.
+        raise ProblemError("Solver failed to build problem") from error
+    result = solver.solve()
+    if result.status != clarabel.SolverStatus.Solved:
+        # Match qpsolvers' observable diagnostic behavior as well as its
+        # ``None`` control-flow result for every non-Solved status.
+        warnings.warn(f"Clarabel.rs terminated with status {result.status}")
+        return None
+    return np.asarray(result.x)
+
+
+def solve_qp_reference_numpy_interface(
+        grasp_matrix, gravity,
+        G_matrix, E_matrix, h_matrix, solver_type,
+    ):
+    """Run the pre-optimization qpsolvers path for tests and shadow checks."""
+
+    param2force = grasp_matrix @ E_matrix
+    flatten_param2force = np.transpose(param2force, (1, 0, 2)).reshape(6, -1)
+    P_matrix = flatten_param2force.T @ flatten_param2force
+    q_matrix = gravity @ flatten_param2force
+    return _solve_qp_qpsolvers_reference(
+        P_matrix, q_matrix, G_matrix, h_matrix, solver_type
+    )
+
+
 def solve_qp_numpy_interface(
         grasp_matrix, gravity, 
-        G_matrix, E_matrix, h_matrix, solver_type
+        G_matrix, E_matrix, h_matrix, solver_type,
+        backend="clarabel_cpu", G_matrix_sparse=None,
     ):
     param2force = grasp_matrix @ E_matrix 
     flatten_param2force = np.transpose(param2force, (1, 0, 2)).reshape(6, -1)
@@ -180,13 +277,21 @@ def solve_qp_numpy_interface(
     P_matrix = flatten_param2force.T @ flatten_param2force
     q_matrix = gravity @ flatten_param2force
     
-    solution = solve_qp(
-        P=scipy.sparse.csc_matrix(P_matrix),
-        q=q_matrix,
-        G=scipy.sparse.csc_matrix(G_matrix),
-        h=h_matrix,
-        solver=solver_type,
-    )
+    if backend in ("clarabel_cpu", "clarabel_direct"):
+        # ``clarabel_cpu`` is the stable production profile name recorded in
+        # existing resume markers.  Its implementation is now the fully
+        # validated fresh direct path; ``clarabel_direct`` remains an alias for
+        # older diagnostics, not a production feature switch.
+        solution = _solve_qp_clarabel_fresh(
+            P_matrix,
+            q_matrix,
+            G_matrix,
+            h_matrix,
+            solver_type,
+            G_matrix_sparse,
+        )
+    else:
+        raise ValueError(f"Unknown QP backend: {backend}")
     
     return solution
 
@@ -217,12 +322,139 @@ class ContactQPTorch:
         self.E_matrix = None
         self._constraint_cache = {}
         self._device_cache = {}
+        self._direct_constraint_cache = {}
+        self._qp_gpu_glue = None
 
     def _cache_cpu_static(self) -> bool:
         return self.runtime_backend == "exact_cache"
 
     def _cache_cuda_static(self) -> bool:
         return self.runtime_backend == "exact_cache"
+
+    def _exact_cuda_graph_glue(self, device: torch.device):
+        if self._qp_gpu_glue is None:
+            # Lazy import avoids qp_single -> prototype -> qp_single import
+            # recursion and, more importantly, constructs CUDA state only
+            # after the worker has pinned its process-local device.
+            from dexonomy.qp.qp_cuda_graph_exact import (
+                get_process_exact_cuda_graph_qp_glue,
+            )
+
+            self._qp_gpu_glue = get_process_exact_cuda_graph_qp_glue(
+                device,
+                max_contact_graphs=_QP_CUDA_GRAPH_MAX_CONTACT_GRAPHS,
+            )
+        return self._qp_gpu_glue
+
+    @staticmethod
+    def _uses_exact_cuda_graph(
+        pos: torch.Tensor,
+        normal: torch.Tensor,
+    ) -> bool:
+        """Use the validated graph only for Sharpa's FP64 CUDA inputs.
+
+        Existing callers may still supply FP32 CUDA tensors.  Their eager
+        arithmetic is part of the compatibility surface and must not be
+        changed merely because a CUDA device is in use.
+        """
+
+        return (
+            pos.device.type == "cuda"
+            and normal.device == pos.device
+            and pos.dtype == torch.float64
+            and normal.dtype == torch.float64
+        )
+
+    def _record_graph_cache_delta(
+        self,
+        before,
+        after,
+        *,
+        num_contacts: int,
+    ) -> None:
+        runtime = self.runtime
+        if runtime is None:
+            return
+        hit_delta = after[0] - before[0]
+        miss_delta = after[1] - before[1]
+        eviction_delta = after[2] - before[2]
+        capture_seconds = after[3] - before[3]
+        if hit_delta:
+            runtime.increment("qp_cuda_graph_cache_hit_count", hit_delta)
+        if miss_delta:
+            runtime.increment("qp_cuda_graph_cache_miss_count", miss_delta)
+            for _ in range(miss_delta):
+                runtime.observe_int(
+                    "qp_cuda_graph_cache_miss_nc", num_contacts
+                )
+        if eviction_delta:
+            runtime.increment(
+                "qp_cuda_graph_cache_eviction_count", eviction_delta
+            )
+        if capture_seconds:
+            runtime.add_time(
+                "qp_cuda_graph_capture_seconds", capture_seconds
+            )
+        runtime.observe_int(
+            "qp_cuda_graph_cache_entries", after[4]
+        )
+
+    def _graph_preprocess(
+        self,
+        pos: torch.Tensor,
+        normal: torch.Tensor,
+        gravity_center: torch.Tensor,
+    ) -> torch.Tensor:
+        glue = None
+        before = None
+        try:
+            glue = self._exact_cuda_graph_glue(pos.device)
+            before = (
+                glue.metric_snapshot() if self.runtime is not None else None
+            )
+            return glue.preprocess(
+                pos, normal, gravity_center
+            )
+        except Exception as error:
+            raise QPExactCudaGraphFailure(
+                "Exact CUDA-Graph QP preprocess failed"
+            ) from error
+        finally:
+            if glue is not None and before is not None:
+                self._record_graph_cache_delta(
+                    before,
+                    glue.metric_snapshot(),
+                    num_contacts=pos.shape[0],
+                )
+
+    def _graph_residual(
+        self,
+        grasp_matrix: torch.Tensor,
+        solution: torch.Tensor,
+        e_matrix: torch.Tensor,
+        gravity: torch.Tensor,
+    ) -> torch.Tensor:
+        glue = None
+        before = None
+        try:
+            glue = self._exact_cuda_graph_glue(grasp_matrix.device)
+            before = (
+                glue.metric_snapshot() if self.runtime is not None else None
+            )
+            return glue.residual(
+                grasp_matrix, solution, e_matrix, gravity
+            )
+        except Exception as error:
+            raise QPExactCudaGraphFailure(
+                "Exact CUDA-Graph QP residual failed"
+            ) from error
+        finally:
+            if glue is not None and before is not None:
+                self._record_graph_cache_delta(
+                    before,
+                    glue.metric_snapshot(),
+                    num_contacts=grasp_matrix.shape[0],
+                )
         
     def _build_constraint(self):
         """
@@ -257,15 +489,6 @@ class ContactQPTorch:
         return G_matrix, h_matrix, E_matrix
     
     def set_num_contact(self, num_contact):
-        if self.backend == "clarabel_cpu" and not self._cache_cpu_static():
-            if self.num_contact != num_contact:
-                self.num_contact = num_contact
-                self.G_matrix, self.h_matrix, self.E_matrix = self._build_constraint()
-                if self.runtime is not None:
-                    self.runtime.increment("qp_constraint_cache_miss")
-            elif self.runtime is not None:
-                self.runtime.increment("qp_constraint_cache_hit")
-            return
         self.num_contact = num_contact
         process_key = (num_contact, tuple(float(value) for value in self.miu_coef))
         if process_key in _PROCESS_CONSTRAINT_CACHE:
@@ -281,6 +504,10 @@ class ContactQPTorch:
             if self.runtime is not None:
                 self.runtime.increment("qp_constraint_cache_hit")
         self.G_matrix, self.h_matrix, self.E_matrix = self._constraint_cache[num_contact]
+        if self.backend in ("clarabel_cpu", "clarabel_direct", "clarabel_shadow") and num_contact not in self._direct_constraint_cache:
+            self._direct_constraint_cache[num_contact] = scipy.sparse.csc_matrix(
+                self.G_matrix
+            )
 
     def solve(
         self,
@@ -292,6 +519,7 @@ class ContactQPTorch:
         call_start = time.perf_counter()
         self.set_num_contact(pos.shape[0])
         device = pos.device
+        uses_exact_cuda_graph = self._uses_exact_cuda_graph(pos, normal)
         runtime = self.runtime
         if runtime is not None:
             runtime.increment("qp_call_count")
@@ -306,10 +534,20 @@ class ContactQPTorch:
             if runtime is not None:
                 runtime.add_time(name, time.perf_counter() - start)
 
-        start = gpu_start()
-        rot = torch_normal_to_rot(normal) # Shape: (N, 3, 3)
-        gpu_done("qp_normal_to_rot_seconds", start)
-        axis_0, axis_1, axis_2 = rot[..., 0], rot[..., 1], rot[..., 2]
+        def record_graph_fallback(stage):
+            if runtime is not None:
+                runtime.increment("qp_cuda_graph_fallback_count")
+                runtime.increment(f"qp_cuda_graph_{stage}_fallback_count")
+                runtime.observe_int("qp_cuda_graph_fallback_nc", pos.shape[0])
+
+        def eager_axes():
+            start = gpu_start()
+            eager_rot = torch_normal_to_rot(normal)  # Shape: (N, 3, 3)
+            gpu_done("qp_normal_to_rot_seconds", start)
+            return eager_rot[..., 0], eager_rot[..., 1], eager_rot[..., 2]
+
+        if not uses_exact_cuda_graph:
+            axis_0, axis_1, axis_2 = eager_axes()
         
         start = gpu_start()
         center_key = ("gravity_center", str(device), np.asarray(gravity_center).tobytes())
@@ -326,36 +564,79 @@ class ContactQPTorch:
         if runtime is not None and center_h2d:
             runtime.increment("qp_gravity_center_h2d_count")
             runtime.increment("qp_gravity_center_h2d_bytes", g_center_torch.numel() * g_center_torch.element_size())
-        relative_pos = pos - g_center_torch[None, :3]
-        # relative_pos = relative_pos / 1e-1
-        
         N = pos.shape[0]
-        start = gpu_start()
-        grasp_matrix = torch.zeros((N, 6, 6), dtype=torch.float32, device=device)
-        
-        grasp_matrix[:, :3, 0] = axis_0
-        grasp_matrix[:, 3:, 3] = axis_0
-        
-        grasp_matrix[:, :3, 1] = axis_1
-        grasp_matrix[:, 3:, 4] = axis_1
-        
-        grasp_matrix[:, :3, 2] = axis_2
-        grasp_matrix[:, 3:, 5] = axis_2
-        
-        grasp_matrix[:, 3:, 0] = torch.linalg.cross(relative_pos, axis_0)
-        grasp_matrix[:, 3:, 1] = torch.linalg.cross(relative_pos, axis_1)
-        grasp_matrix[:, 3:, 2] = torch.linalg.cross(relative_pos, axis_2)
-        gpu_done("qp_grasp_matrix_build_seconds", start)
+
+        def eager_preprocess(eager_axis_0, eager_axis_1, eager_axis_2):
+            relative_pos = pos - g_center_torch[None, :3]
+            # relative_pos = relative_pos / 1e-1
+
+            eager_start = gpu_start()
+            eager_grasp_matrix = torch.zeros(
+                (N, 6, 6), dtype=torch.float32, device=device
+            )
+
+            eager_grasp_matrix[:, :3, 0] = eager_axis_0
+            eager_grasp_matrix[:, 3:, 3] = eager_axis_0
+
+            eager_grasp_matrix[:, :3, 1] = eager_axis_1
+            eager_grasp_matrix[:, 3:, 4] = eager_axis_1
+
+            eager_grasp_matrix[:, :3, 2] = eager_axis_2
+            eager_grasp_matrix[:, 3:, 5] = eager_axis_2
+
+            eager_grasp_matrix[:, 3:, 0] = torch.linalg.cross(
+                relative_pos, eager_axis_0
+            )
+            eager_grasp_matrix[:, 3:, 1] = torch.linalg.cross(
+                relative_pos, eager_axis_1
+            )
+            eager_grasp_matrix[:, 3:, 2] = torch.linalg.cross(
+                relative_pos, eager_axis_2
+            )
+            gpu_done("qp_grasp_matrix_build_seconds", eager_start)
+            return eager_grasp_matrix
+
+        if uses_exact_cuda_graph:
+            start = gpu_start()
+            try:
+                grasp_matrix = self._graph_preprocess(
+                    pos, normal, g_center_torch
+                )
+            except Exception:
+                gpu_done("qp_cuda_graph_preprocess_seconds", start)
+                record_graph_fallback("preprocess")
+                uses_exact_cuda_graph = False
+                axis_0, axis_1, axis_2 = eager_axes()
+                grasp_matrix = eager_preprocess(axis_0, axis_1, axis_2)
+            else:
+                gpu_done("qp_cuda_graph_preprocess_seconds", start)
+                if runtime is not None:
+                    runtime.increment("qp_cuda_graph_preprocess_count")
+        else:
+            grasp_matrix = eager_preprocess(axis_0, axis_1, axis_2)
 
         transfer_start = time.perf_counter()
-        grasp_matrix_np = grasp_matrix.detach().cpu().numpy()
+        try:
+            # This D2H is the first mandatory synchronization after graph
+            # preprocess replay.  CUDA launch failures can therefore surface
+            # here rather than inside ``preprocess`` itself.
+            grasp_matrix_np = grasp_matrix.detach().cpu().numpy()
+        except Exception:
+            if uses_exact_cuda_graph:
+                record_graph_fallback("preprocess_sync")
+                uses_exact_cuda_graph = False
+                axis_0, axis_1, axis_2 = eager_axes()
+                grasp_matrix = eager_preprocess(axis_0, axis_1, axis_2)
+                grasp_matrix_np = grasp_matrix.detach().cpu().numpy()
+            else:
+                raise
         if runtime is not None:
             runtime.add_time("qp_grasp_matrix_d2h_seconds", time.perf_counter() - transfer_start)
             runtime.increment("qp_grasp_matrix_d2h_count")
             runtime.increment("qp_grasp_matrix_d2h_bytes", grasp_matrix.numel() * grasp_matrix.element_size())
             runtime.increment("qp_cuda_sync_count")
         wrapper_start = time.perf_counter()
-        solution_np = solve_qp_numpy_interface(
+        solve_kwargs = (
             grasp_matrix_np,
             gravity,
             self.G_matrix,
@@ -363,8 +644,43 @@ class ContactQPTorch:
             self.h_matrix,
             self.solver_type,
         )
+        if self.backend == "clarabel_shadow":
+            solution_np = solve_qp_reference_numpy_interface(
+                *solve_kwargs
+            )
+            direct_solution = solve_qp_numpy_interface(
+                *solve_kwargs,
+                backend="clarabel_cpu",
+                G_matrix_sparse=self._direct_constraint_cache.get(N),
+            )
+            if (solution_np is None) != (direct_solution is None):
+                raise QPShadowMismatch(
+                    "Clarabel direct/reference solver-status mismatch"
+                )
+            if solution_np is not None and not np.array_equal(
+                solution_np, direct_solution
+            ):
+                max_error = float(np.max(np.abs(solution_np - direct_solution)))
+                raise QPShadowMismatch(
+                    f"Clarabel direct/reference solution mismatch: {max_error}"
+                )
+            if runtime is not None:
+                runtime.increment("qp_shadow_match_count")
+        else:
+            solution_np = solve_qp_numpy_interface(
+                *solve_kwargs,
+                backend=self.backend,
+                G_matrix_sparse=self._direct_constraint_cache.get(N),
+            )
         if runtime is not None:
-            runtime.add_time("qp_qpsolvers_wrapper_seconds", time.perf_counter() - wrapper_start)
+            runtime.add_time(
+                (
+                    "qp_clarabel_shadow_seconds"
+                    if self.backend == "clarabel_shadow"
+                    else "qp_clarabel_direct_seconds"
+                ),
+                time.perf_counter() - wrapper_start,
+            )
         if solution_np is None:
             if runtime is not None:
                 runtime.increment("qp_solution_none_count")
@@ -399,19 +715,38 @@ class ContactQPTorch:
                 + gravity_torch.numel() * gravity_torch.element_size(),
             )
 
-        start = gpu_start()
-        param2force = torch.matmul(grasp_matrix, E_matrix_torch) # (N, 6, 6)
-        
-        # contact_wrenches = param2force @ solution
-        # solution 需要增加一维: (N, 6, 1)
-        contact_wrenches = torch.matmul(param2force, solution.unsqueeze(-1)).squeeze(-1) # (N, 6)
-        gpu_done("qp_contact_wrenches_seconds", start)
-        
-        # E. 计算 Error
-        start = gpu_start()
-        total_wrench = torch.sum(contact_wrenches, dim=0) + gravity_torch
-        wrench_error = torch.norm(total_wrench)
-        gpu_done("qp_wrench_error_seconds", start)
+        def eager_residual():
+            eager_start = gpu_start()
+            param2force = torch.matmul(grasp_matrix, E_matrix_torch) # (N, 6, 6)
+
+            # contact_wrenches = param2force @ solution
+            # solution 需要增加一维: (N, 6, 1)
+            contact_wrenches = torch.matmul(param2force, solution.unsqueeze(-1)).squeeze(-1) # (N, 6)
+            gpu_done("qp_contact_wrenches_seconds", eager_start)
+
+            # E. 计算 Error
+            eager_start = gpu_start()
+            total_wrench = torch.sum(contact_wrenches, dim=0) + gravity_torch
+            eager_wrench_error = torch.norm(total_wrench)
+            gpu_done("qp_wrench_error_seconds", eager_start)
+            return eager_wrench_error
+
+        if uses_exact_cuda_graph:
+            start = gpu_start()
+            try:
+                wrench_error = self._graph_residual(
+                    grasp_matrix, solution, E_matrix_torch, gravity_torch
+                )
+            except Exception:
+                gpu_done("qp_cuda_graph_residual_seconds", start)
+                record_graph_fallback("residual")
+                wrench_error = eager_residual()
+            else:
+                gpu_done("qp_cuda_graph_residual_seconds", start)
+                if runtime is not None:
+                    runtime.increment("qp_cuda_graph_residual_count")
+        else:
+            wrench_error = eager_residual()
         if runtime is not None:
             runtime.record_dtype("qp_G", self.G_matrix)
             runtime.record_dtype("qp_h", self.h_matrix)

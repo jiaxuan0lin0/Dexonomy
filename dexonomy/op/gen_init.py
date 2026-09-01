@@ -3,9 +3,11 @@ import torch
 import random
 import math
 import os
+import hashlib
 import logging
 import traceback
 from glob import glob
+from pathlib import Path
 
 from dexonomy.util.warp_util import WarpCollisionEnv
 from dexonomy.util.np_util import np_array32
@@ -17,7 +19,7 @@ from dexonomy.util.torch_util import (
     torch_multiply_pose,
     torch_inv_transform_points,
 )
-from dexonomy.data.obj_loader import get_object_dataloader
+from dexonomy.data.obj_loader import get_object_dataloader, stable_seed
 from dexonomy.data.hand_loader import HandTemplateLoader
 from dexonomy.qp.qp_batched import get_qp_error_batched
 from dexonomy.qp.qp_single import ContactQP
@@ -25,7 +27,11 @@ from dexonomy.util.file_util import get_template_names
 
 
 def valid_index_padding(
-    obj_id: torch.Tensor, valid_bool: torch.Tensor, n_min: int, n_max: int
+    obj_id: torch.Tensor,
+    valid_bool: torch.Tensor,
+    n_min: int,
+    n_max: int,
+    generator: torch.Generator | None = None,
 ) -> torch.Tensor:
     """Padding the valid index of each object to satisfy the minimum and maximum number."""
     padded_valid_idx = []
@@ -37,11 +43,17 @@ def valid_index_padding(
             i_new_valid = torch.cat(
                 [
                     i_new_valid,
-                    i_other[torch.randperm(len(i_other))[: n_min - len(i_new_valid)]],
+                    i_other[
+                        torch.randperm(len(i_other), generator=generator)[
+                            : n_min - len(i_new_valid)
+                        ]
+                    ],
                 ]
             )
         elif len(i_new_valid) > n_max:
-            i_new_valid = i_new_valid[torch.randperm(len(i_new_valid))[:n_max]]
+            i_new_valid = i_new_valid[
+                torch.randperm(len(i_new_valid), generator=generator)[:n_max]
+            ]
         padded_valid_idx.extend(i_new_valid)
     padded_valid_idx = torch.tensor(padded_valid_idx, device=valid_bool.device)
     return padded_valid_idx
@@ -53,6 +65,8 @@ class InitFilter:
         self.device = device
         self.coll_env = coll_env
         self.valid_filter = []
+        self._torch_generator = None
+        self._python_rng = None
         for k in list(self.cfg.keys()):
             if k != "general" and self.cfg[k] is not None:
                 self.valid_filter.append(k)
@@ -65,7 +79,13 @@ class InitFilter:
         gen_cfg = self.cfg.general
         n_min = int(gen_cfg.n_final / ((1 - gen_cfg.min_ratio) ** n_filter_remained))
         n_max = int(gen_cfg.n_final / ((1 - gen_cfg.max_ratio) ** n_filter_remained))
-        valid_idx = valid_index_padding(data["obj_id"], valid_bool, n_min, n_max)
+        valid_idx = valid_index_padding(
+            data["obj_id"],
+            valid_bool,
+            n_min,
+            n_max,
+            generator=self._torch_generator,
+        )
         for k, v in data.items():
             data[k] = v[valid_idx]
         logging.debug(f"{filter_name} filtering remain {len(valid_idx)} out of {n_old}")
@@ -171,7 +191,10 @@ class InitFilter:
 
         for k, v in obj_cp_dict.items():
             all_points = torch.stack(v, dim=0)
-            rand_start = random.randint(0, all_points.shape[0] - 1)
+            if self._python_rng is None:
+                rand_start = random.randint(0, all_points.shape[0] - 1)
+            else:
+                rand_start = self._python_rng.randint(0, all_points.shape[0] - 1)
             valid_points = all_points[rand_start].unsqueeze(0)
             valid_bool[corr_index[k][rand_start]] = True
             for i in range(min(len(all_points), self.cfg.general.n_final - 1)):
@@ -190,10 +213,18 @@ class InitFilter:
                 valid_bool[corr_index[k][farthest_id]] = True
         return valid_bool
 
-    def forward(self, data: dict):
-        for i, f in enumerate(self.valid_filter):
-            data = self._wrapped_filter(data, f, len(self.valid_filter) - i - 1)
-        return data
+    def forward(self, data: dict, deterministic_seed: int | None = None):
+        if deterministic_seed is not None:
+            self._torch_generator = torch.Generator(device="cpu")
+            self._torch_generator.manual_seed(int(deterministic_seed))
+            self._python_rng = random.Random(int(deterministic_seed))
+        try:
+            for i, f in enumerate(self.valid_filter):
+                data = self._wrapped_filter(data, f, len(self.valid_filter) - i - 1)
+            return data
+        finally:
+            self._torch_generator = None
+            self._python_rng = None
 
 
 class HandObjMatcher:
@@ -274,20 +305,69 @@ class HandObjMatcher:
         return ret_dict
 
 
+def _init_sample_key(epoch_id: int, tmpl_name: str, scene_paths) -> str:
+    # NUL is a safe unambiguous separator because POSIX paths cannot contain it.
+    return "\0".join(
+        [
+            f"epoch={int(epoch_id)}",
+            f"template={tmpl_name}",
+            *(str(path) for path in scene_paths),
+        ]
+    )
+
+
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _atomic_save_init_output(output_path: Path, payload: dict) -> None:
+    """Create one candidate atomically, accepting only identical crash replay."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = output_path.with_name(f".{output_path.name}.{os.getpid()}.tmp")
+    try:
+        with tmp_path.open("wb") as stream:
+            np.save(stream, payload)
+        if output_path.exists() or output_path.is_symlink():
+            if output_path.is_symlink() or not output_path.is_file():
+                raise RuntimeError(f"init output is not a regular file: {output_path}")
+            old_digest = _file_sha256(output_path)
+            new_digest = _file_sha256(tmp_path)
+            if old_digest != new_digest:
+                raise RuntimeError(
+                    "deterministic init crash replay differs for "
+                    f"{output_path}: {old_digest} != {new_digest}"
+                )
+            return
+        os.replace(tmp_path, output_path)
+    finally:
+        if tmp_path.exists():
+            tmp_path.unlink()
+
+
 def operate_init(cfg):
     op_cfg = cfg.op
     tmpl_name = get_template_names(cfg.tmpl_name, cfg.init_tmpl_dir)[0]  # only one
+    deterministic_snapshot = bool(cfg.get("tmpl_snapshot_deterministic", False))
+    deterministic_seed = int(cfg.get("tmpl_snapshot_seed", 12))
+    template_catalog_path = cfg.get("tmpl_catalog_path", None)
     assert op_cfg.device in ["cpu", "cuda"]
     if op_cfg.device == "cuda":
         torch.cuda.set_device(cfg.init_gpu[0])
         op_cfg.device += f":{cfg.init_gpu[0]}"
     logging.info(f"Template name: {tmpl_name}, device: {op_cfg.device}")
 
-    obj_loader = get_object_dataloader(op_cfg.object, cfg.n_worker)
+    obj_loader = None
+    if not deterministic_snapshot:
+        obj_loader = get_object_dataloader(op_cfg.object, cfg.n_worker)
     coll_env = WarpCollisionEnv(op_cfg.device)
     ho_matcher = HandObjMatcher(op_cfg.matcher, op_cfg.device, coll_env)
     init_filter = InitFilter(op_cfg.filter, op_cfg.device, coll_env)
 
+    tmpl_loader = None
     try:
         tmpl_loader = HandTemplateLoader(
             xml_path=cfg.hand.xml_path,
@@ -297,27 +377,57 @@ def operate_init(cfg):
             new_tmpl_dir=cfg.new_tmpl_dir,
             max_data_buffer=cfg.tmpl_max_buf,
             n_worker=cfg.n_worker,
+            deterministic_snapshot=deterministic_snapshot,
+            deterministic_seed=deterministic_seed,
+            template_catalog_path=template_catalog_path,
         )
 
-        for eee in range(op_cfg.epoch):
-            logging.info(f"Epoch {eee}")
-            for obj_sample in obj_loader:
-                if cfg.skip_done:
-                    # Check if the result already exists
-                    continue_flag = False
+        epoch_offset = int(op_cfg.epoch_offset)
+        if deterministic_snapshot and cfg.skip_done:
+            logging.info(
+                "Deterministic init uses exact whole-template replay; "
+                "per-scene skip is disabled"
+            )
+        for local_epoch in range(op_cfg.epoch):
+            epoch_id = epoch_offset + local_epoch
+            logging.info(f"Epoch {epoch_id} (local epoch {local_epoch})")
+            epoch_obj_loader = obj_loader
+            if deterministic_snapshot:
+                epoch_obj_loader = get_object_dataloader(
+                    op_cfg.object,
+                    cfg.n_worker,
+                    deterministic_sampling=True,
+                    deterministic_seed=deterministic_seed,
+                    epoch_id=epoch_id,
+                )
+            assert epoch_obj_loader is not None
+            for obj_sample in epoch_obj_loader:
+                scene_paths = [str(path) for path in obj_sample["scene_path"]]
+                sample_key = (
+                    _init_sample_key(epoch_id, tmpl_name, scene_paths)
+                    if deterministic_snapshot
+                    else None
+                )
+                if cfg.skip_done and not deterministic_snapshot:
+                    # Legacy compatibility: only skip when every scene in the
+                    # batch has output.  The old any(scene) rule silently lost
+                    # unfinished siblings after a crash.
+                    scene_done = []
                     for scene_cfg in obj_sample["scene_cfg"]:
                         check_dir = os.path.join(
                             cfg.init_dir,
                             tmpl_name,
                             scene_cfg["scene_id"],
-                            f"{eee}*.npy",
+                            f"{epoch_id}_*.npy",
                         )
-                        if len(glob(check_dir)) > 0:
-                            continue_flag = True
-                            break
-                    if continue_flag:
+                        scene_done.append(len(glob(check_dir)) > 0)
+                    if scene_done and all(scene_done):
                         logging.info("Skip")
                         continue
+                    if any(scene_done):
+                        logging.warning(
+                            "Partial legacy init batch detected; recomputing it"
+                        )
 
                 obj_sample = {
                     k: (
@@ -331,40 +441,55 @@ def operate_init(cfg):
                 coll_env.load(obj_sample["col_plane"], obj_sample["col_mesh"])
 
                 tmpl_sample = tmpl_loader.get_batched_data(
-                    obj_sample["rot_o2c_init"].shape[:2], op_cfg.device
+                    obj_sample["rot_o2c_init"].shape[:2],
+                    op_cfg.device,
+                    sample_key=sample_key,
                 )
                 ret_dict = ho_matcher.forward(tmpl_sample, obj_sample)
-                ret_dict = init_filter.forward(ret_dict)
+                filter_seed = (
+                    stable_seed(deterministic_seed, "filter", sample_key)
+                    if deterministic_snapshot
+                    else None
+                )
+                ret_dict = init_filter.forward(
+                    ret_dict, deterministic_seed=filter_seed
+                )
 
                 n_valid = ret_dict["grasp_pose"].shape[0]
                 logging.info(f"Get {n_valid} valid")
-                if n_valid == 0:
-                    continue
+                if n_valid > 0:
+                    for k, v in ret_dict.items():
+                        ret_dict[k] = v.cpu().numpy()
 
-                for k, v in ret_dict.items():
-                    ret_dict[k] = v.cpu().numpy()
-
-                for count, o_id in enumerate(ret_dict["obj_id"]):
-                    g_pose = ret_dict["grasp_pose"][count]
-                    g_qpos = ret_dict["grasp_qpos"][count]
-                    o_cp_w = ret_dict["obj_cp_w"][count]
-                    o_cn_w = ret_dict["obj_cn_w"][count]
-                    scene_cfg = obj_sample["scene_cfg"][o_id]
-                    grasp_dir = os.path.join(
-                        cfg.init_dir,
-                        tmpl_sample["tmpl_name"],
-                        scene_cfg["scene_id"],
-                    )
-                    os.makedirs(grasp_dir, exist_ok=True)
-                    np.save(
-                        f"{grasp_dir}/{eee}_{count}_grasp.npy",
-                        {
+                    for count, o_id in enumerate(ret_dict["obj_id"]):
+                        g_pose = ret_dict["grasp_pose"][count]
+                        g_qpos = ret_dict["grasp_qpos"][count]
+                        o_cp_w = ret_dict["obj_cp_w"][count]
+                        o_cn_w = ret_dict["obj_cn_w"][count]
+                        scene_cfg = obj_sample["scene_cfg"][o_id]
+                        grasp_dir = Path(
+                            cfg.init_dir,
+                            tmpl_sample["tmpl_name"],
+                            scene_cfg["scene_id"],
+                        )
+                        try:
+                            grasp_dir.resolve().relative_to(
+                                Path(cfg.init_dir).resolve()
+                            )
+                        except ValueError as exc:
+                            raise RuntimeError(
+                                f"init output directory escapes init root: {grasp_dir}"
+                            ) from exc
+                        output_path = grasp_dir / f"{epoch_id}_{count}_grasp.npy"
+                        payload = {
                             "hand_name": cfg.hand_name,
                             "tmpl_name": tmpl_sample["tmpl_name"],
                             "hand_cbody": tmpl_sample["hand_cbody"],
                             "required_cbody": tmpl_sample["required_cbody"],
                             "grasp_qpos": np.concatenate([g_pose, g_qpos])[None],
-                            "obj_cpn_w": np.concatenate([o_cp_w, -o_cn_w], axis=-1),
+                            "obj_cpn_w": np.concatenate(
+                                [o_cp_w, -o_cn_w], axis=-1
+                            ),
                             "hand_cpn_w": ret_dict["hand_cpn_w"][count],
                             "ext_center": ret_dict["ext_center"][count],
                             "ext_wrench": ret_dict["ext_wrench"][count],
@@ -372,14 +497,25 @@ def operate_init(cfg):
                             "n_evo": np_array32([ret_dict["n_evo"][count]]),
                             "obj_pose": ret_dict["obj_pose"][count],
                             "obj_scale": ret_dict["obj_scale"][count],
-                        },
-                    )
+                        }
+                        if deterministic_snapshot:
+                            _atomic_save_init_output(output_path, payload)
+                        else:
+                            output_path.parent.mkdir(parents=True, exist_ok=True)
+                            tmp_path = output_path.with_name(
+                                f"{output_path.name}.{os.getpid()}.tmp"
+                            )
+                            with tmp_path.open("wb") as tmp_file:
+                                np.save(tmp_file, payload)
+                            os.replace(tmp_path, output_path)
+
         logging.info("Finish initialization.")
-    except BaseException as e:
-        tmpl_loader.stop()
+    except BaseException:
         error_traceback = traceback.format_exc()
         logging.info(f"{error_traceback}")
+        raise
     finally:
-        tmpl_loader.stop()
+        if tmpl_loader is not None:
+            tmpl_loader.stop()
 
     return

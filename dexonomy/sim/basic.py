@@ -21,3 +21,7 @@ class SimCfg:
     plane_prefix: str = "plane-"
     obj_freejoint: bool = True
     miu_coef: tuple[float, float] = (0.0, 0.0)
+    # ``None`` preserves MuJoCo's automatic arena sizing.  Optimization may
+    # opt into a fixed arena because high-contact Sharpa poses can otherwise
+    # exhaust (or silently truncate) the automatically selected capacity.
+    arena_memory_bytes: int | None = None

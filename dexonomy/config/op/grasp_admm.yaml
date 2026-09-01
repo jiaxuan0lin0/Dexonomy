@@ -2,13 +2,23 @@ grasp:
   device: "cpu" # only cpu for now
   gpus: [0, 1, 2, 3] # only used when device is cuda
   process_per_gpu: 4 # only used when device is cuda
+  worker_pool_mode: reference # reference/shared legacy pool or isolated_per_gpu
+  worker_stall_timeout_seconds: 1800 # infrastructure watchdog; does not shorten ADMM iterations
+  packed_input_manifest: null # optional exact-npy dataset/shard manifest; null keeps normal glob input
+  packed_reader_cache_size: 2 # bounded process-local mmap bundle readers when packed input is enabled
   mesh_query_backend: trimesh # trimesh CPU fallback or warp_raw production
   mesh_cache_size: 32 # bounded process-local Warp mesh cache
-  mesh_task_schedule: unordered # unordered or grouped worker-sticky mesh groups
-  hand_projection_backend: numpy # production-supported backend
-  qp_backend: clarabel_cpu # fresh Clarabel CPU solve
+  mesh_task_schedule: unordered # unordered baseline, grouped legacy, or scene_local isolated scheduling
+  scene_schedule_window_scenes: 512 # bounded scene-major LPT window; each production scene stays one task
+  scene_schedule_max_templates: 128 # hard bound for lazy template cursors (normally 33)
+  scene_schedule_max_records_per_scene: 4096 # hard memory guard; never split production scenes implicitly
+  scene_test_target_tasks_per_worker: 0 # 0 preserves scene affinity; positive is benchmark-only adaptive splitting
+  mujoco_model_backend: fresh_compile # fresh_compile baseline or exact scene_cache
+  mujoco_model_cache_size: 8 # bounded process-local compiled scene cache
+  qp_backend: clarabel_cpu # validated fresh-direct Clarabel; stable name preserves existing resume markers
   runtime_backend: baseline # baseline fallback or exact_cache production
-  step: 50 # outer ADMM iterations, 100 for better quality
+  runtime_metrics_dir: null # optional diagnostic worker JSON directory
+  step: 100 # fixed outer ADMM iterations; no performance early stopping
   substep: 10 # simulator substeps
   step_obj: 1 # object contact point steps in ADMM
   step_hand: 1 # hand contact point steps in ADMM

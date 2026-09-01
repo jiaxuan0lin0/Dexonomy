@@ -1,7 +1,9 @@
 import os
+import hashlib
 from glob import glob
 
 import numpy as np
+import torch
 from transforms3d import quaternions as tq
 from torch.utils.data import Dataset, DataLoader
 from torch.utils.data._utils.collate import default_collate
@@ -20,13 +22,28 @@ from dexonomy.util.file_util import load_scene_cfg
 
 
 def sample_init_pose(
-    tm_obj: trimesh.Trimesh, n_init_point: int, n_init_inplane: int
+    tm_obj: trimesh.Trimesh,
+    n_init_point: int,
+    n_init_inplane: int,
+    rng: np.random.Generator | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     # Sample contact points and corresponding normals
-    points, tri_ind = trimesh.sample.sample_surface_even(tm_obj, n_init_point)
+    if rng is None:
+        points, tri_ind = trimesh.sample.sample_surface_even(tm_obj, n_init_point)
+    else:
+        points, tri_ind = trimesh.sample.sample_surface_even(
+            tm_obj, n_init_point, seed=rng
+        )
     n_remain = n_init_point - points.shape[0]
     if n_remain > 0:
-        new_points, new_tri_ind = trimesh.sample.sample_surface(tm_obj, n_remain)
+        if rng is None:
+            new_points, new_tri_ind = trimesh.sample.sample_surface(tm_obj, n_remain)
+        else:
+            # Continue the same private generator so the fallback is deterministic
+            # without replaying/correlating the beginning of the even sampler.
+            new_points, new_tri_ind = trimesh.sample.sample_surface(
+                tm_obj, n_remain, seed=rng
+            )
         points = np.concatenate([points, new_points], axis=0)
         tri_ind = np.concatenate([tri_ind, new_tri_ind], axis=0)
     normals = -tm_obj.face_normals[tri_ind]
@@ -41,13 +58,43 @@ def sample_init_pose(
     return rot_o2c_init, trans_o2c_init
 
 
+def stable_seed(base_seed: int, namespace: str, *parts: object) -> int:
+    """Return a process/hash-seed-independent unsigned 64-bit seed."""
+    digest = hashlib.sha256()
+    for value in ("dexonomy-object-sampling-v1", base_seed, namespace, *parts):
+        encoded = str(value).encode("utf-8")
+        digest.update(len(encoded).to_bytes(8, byteorder="big"))
+        digest.update(encoded)
+    return int.from_bytes(digest.digest()[:8], byteorder="big")
+
+
 class ObjSampleDataset(Dataset):
 
-    def __init__(self, n_init_point, n_init_inplane, cfg_path, n_cfg, mass):
+    def __init__(
+        self,
+        n_init_point,
+        n_init_inplane,
+        cfg_path,
+        n_cfg,
+        mass,
+        deterministic_sampling=False,
+        deterministic_seed=12,
+        epoch_id=0,
+    ):
         self.n_init_point = n_init_point
         self.n_init_inplane = n_init_inplane
         self.mass = mass
-        self.path_lst = np.random.permutation(sorted(glob(cfg_path, recursive=True)))
+        self.deterministic_sampling = bool(deterministic_sampling)
+        self.deterministic_seed = int(deterministic_seed)
+        self.epoch_id = int(epoch_id)
+        sorted_paths = sorted(glob(cfg_path, recursive=True))
+        if self.deterministic_sampling:
+            # RandomState intentionally matches legacy np.random.seed(seed) path
+            # permutation while keeping that RNG private to this dataset.
+            path_rng = np.random.RandomState(self.deterministic_seed & 0xFFFFFFFF)
+            self.path_lst = path_rng.permutation(sorted_paths)
+        else:
+            self.path_lst = np.random.permutation(sorted_paths)
         if n_cfg is not None and n_cfg > 0:
             self.path_lst = self.path_lst[:n_cfg]
 
@@ -58,7 +105,7 @@ class ObjSampleDataset(Dataset):
         return len(self.path_lst)
 
     def __getitem__(self, index):
-        scene_cfg_path = self.path_lst[index]
+        scene_cfg_path = str(self.path_lst[index])
         scene_cfg = load_scene_cfg(scene_cfg_path)
 
         obj_name = scene_cfg["task"]["obj_name"]
@@ -74,8 +121,20 @@ class ObjSampleDataset(Dataset):
         obj_scale = obj_info["scale"]
         obj_pose = np_array32(obj_info["pose"])
 
+        sample_rng = None
+        if self.deterministic_sampling:
+            scene_seed = stable_seed(
+                self.deterministic_seed,
+                "surface",
+                self.epoch_id,
+                scene_cfg_path.replace(os.sep, "/"),
+            )
+            sample_rng = np.random.default_rng(scene_seed)
         rot_o2c_init, trans_o2c_init = sample_init_pose(
-            tm_obj, self.n_init_point, self.n_init_inplane
+            tm_obj,
+            self.n_init_point,
+            self.n_init_inplane,
+            rng=sample_rng,
         )
 
         ext_center = obj_center = (
@@ -148,14 +207,29 @@ def _customized_collate_fn(list_data):
     return ret_data
 
 
-def get_object_dataloader(cfg, n_worker):
+def get_object_dataloader(
+    cfg,
+    n_worker,
+    deterministic_sampling=False,
+    deterministic_seed=12,
+    epoch_id=0,
+):
     dataset = ObjSampleDataset(
         n_init_point=cfg.n_init_point,
         n_init_inplane=cfg.n_init_inplane,
         cfg_path=cfg.cfg_path,
         n_cfg=cfg.n_cfg,
         mass=cfg.mass,
+        deterministic_sampling=deterministic_sampling,
+        deterministic_seed=deterministic_seed,
+        epoch_id=epoch_id,
     )
+    loader_generator = None
+    if deterministic_sampling:
+        loader_generator = torch.Generator(device="cpu")
+        loader_generator.manual_seed(
+            stable_seed(deterministic_seed, "dataloader", epoch_id)
+        )
     dataloader = DataLoader(
         dataset,
         batch_size=cfg.batch_size,
@@ -163,5 +237,6 @@ def get_object_dataloader(cfg, n_worker):
         shuffle=False,
         collate_fn=_customized_collate_fn,
         pin_memory=True,
+        generator=loader_generator,
     )
     return dataloader

@@ -3,6 +3,7 @@ n_worker: 32
 skip_done: True   # skip if the result already exists, used for op=init, grasp and eval
 skip_traj: True   # skip trajectory generation and evaluation
 skip_grasp_eval: False  # skip grasp evaluation
+strict_worker_errors: False  # fail a stage instead of silently logging per-sample errors
 
 legacy_api: False
 

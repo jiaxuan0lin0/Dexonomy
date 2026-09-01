@@ -173,15 +173,18 @@ def operate_eval(cfg):
 
     param_lst = zip(input_path_lst, [cfg] * len(input_path_lst))
     if cfg.n_worker == 1 or cfg.debug_view:
-        for ip in param_lst:
-            _single_eval(ip)
+        results = [_single_eval(ip) for ip in param_lst]
     else:
         with multiprocessing.Pool(processes=3 * cfg.n_worker) as pool:
             jobs = pool.imap_unordered(_single_eval, param_lst)
             results = list(jobs)
-            write_mode = "a" if cfg.skip_done else "w"
-            with open(cfg.log_path, write_mode) as f:
-                f.write("\n".join(results) + "\n")
+
+    # Direct/debug execution has the same completion-log contract as the
+    # multiprocessing branch; the epoch runner uses this log for its drain
+    # barrier and resumability checks.
+    write_mode = "a" if cfg.skip_done else "w"
+    with open(cfg.log_path, write_mode) as f:
+        f.write("\n".join(results) + "\n")
 
     logging.info(f"Finish evaluation")
 

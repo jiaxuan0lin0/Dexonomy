@@ -82,9 +82,11 @@ The geometry backend provides practical equivalence. Warp and Trimesh can differ
 
 The runtime cache provides a stronger guarantee: bitwise identity with the uncached four-GPU Warp production reference. `exact_cache` does not change Clarabel status, QP solutions, contact wrenches, detached gradients, ADMM outputs, or saved files. This requirement also rules out numeric-solver reuse, warm starts, and approximate caches. These two guarantees use different references and must not be summarized as complete identity with the original Trimesh pipeline.
 
+For CUDA FP64 contact tensors, the two validated Torch islands around the CPU Clarabel solve use process-local CUDA Graphs automatically. There is no configuration, CLI, or environment switch for this path. Unsupported devices/dtypes retain the historical eager implementation, and a graph construction, replay, or deferred synchronization error recomputes the affected work through that same eager single-sample order before continuing to Clarabel.
+
 ## What remains on the CPU
 
-Clarabel still solves every QP on the CPU. MuJoCo still owns hand state, contacts, and physics, while hand projection continues to use NumPy. The GPU primarily handles object-mesh queries, contact-geometry tensors, and related Torch work inside ADMM.
+Clarabel still solves every QP on the CPU. MuJoCo still owns hand state, contacts, and physics, while hand projection continues to use NumPy. The GPU primarily handles object-mesh queries, contact-geometry tensors, and the automatically graphed Torch work around each CPU QP solve.
 
 Keeping these components on the CPU is a numerical and workload-granularity choice. Tiny hand-contact batches do not necessarily repay their transfer cost, and a rank-deficient QP solver cannot be replaced merely because its objective value is close. Production throughput therefore still depends on CPU/GPU boundaries and process scheduling, not only on framebuffer capacity or peak FLOPS.
 
@@ -94,7 +96,7 @@ Keeping these components on the CPU is a numerical and workload-granularity choi
 |---|---|
 | GPU hand projection | Each call has few contact points, so transfer and synchronization cost exceeds the compute benefit. |
 | GPU QP | Rank-deficient problems have non-unique solutions; choosing another minimizer changes the detached gradient. |
-| CUDA Graph QP | Dynamic autograd inputs and the CPU Clarabel boundary limit practical benefit. |
+| Cross-sample masked CUDA Graph batching | Masking or padding can change per-sample reduction order and detached gradients; only exact fixed-shape implementations may be considered. |
 | MJWarp | It would replace the simulation backend and violate the requirement to preserve MuJoCo. |
 
 ## Scalability and limitations
