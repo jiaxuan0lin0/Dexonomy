@@ -58,9 +58,10 @@ if [[ "$mode" == grasp ]]; then
   "$python_bin" tools/stage_manifest.py --manifest "$manifest" --source-root "$source_root" \
     --dest-root "$shard_root/init_data" --resume
   command=("$dexrun_bin" op=grasp_admm hand=sharpa "save_dir=$shard_root" skip_done=true
+    strict_worker_errors=true
     op.grasp.device=cuda 'op.grasp.gpus=[0]' "op.grasp.process_per_gpu=$workers"
     op.grasp.mesh_query_backend=warp_raw "op.grasp.mesh_cache_size=$cache_size"
-    op.grasp.mesh_task_schedule=unordered op.grasp.hand_projection_backend=numpy
+    op.grasp.mesh_task_schedule=unordered
     op.grasp.qp_backend=clarabel_cpu op.grasp.runtime_backend=exact_cache
     op.grasp.step=100 op.grasp.substep=10 op.grasp.step_obj=1 op.grasp.step_hand=1
     op.grasp.rho_admm=1e3 op.grasp.lr_obj=2e-4)
@@ -69,6 +70,7 @@ if [[ "$mode" == grasp ]]; then
   "${command[@]}" >> "$log_root/grasp.stdout" 2>&1
 else
   command=("$dexrun_bin" op=eval hand=sharpa "save_dir=$shard_root" skip_done=true
+    strict_worker_errors=true
     skip_traj=true tmpl_upd_mode=disabled "n_worker=$workers")
   printf '%q ' "${command[@]}" > "$log_root/eval-command.txt"
   printf '\n' >> "$log_root/eval-command.txt"

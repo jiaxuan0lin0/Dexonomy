@@ -53,9 +53,10 @@ srun --nodes=1 --ntasks=1 --cpus-per-task="$utility_cpus" --exact \
 launch() {
   local mode=$1
   srun --nodes=1 --ntasks="$gpu_count" --cpus-per-task=16 --gpus-per-task=1 \
-    --gpu-bind=single:1 --hint=nomultithread --kill-on-bad-exit=1 --exact \
-    bash -c 'rank=$SLURM_PROCID; first=$((rank*16)); last=$((first+15)); exec taskset -c "$first-$last" tools/run_multi_gpu_production_shard.sh "$@"' \
-    _ "$mode" "$run_name" "$manifest_dir" "$source_root" "$workers" "$cache_size"
+    --gpu-bind=single:1 --cpu-bind=cores --hint=nomultithread \
+    --kill-on-bad-exit=1 --exact \
+    tools/run_multi_gpu_production_shard.sh \
+    "$mode" "$run_name" "$manifest_dir" "$source_root" "$workers" "$cache_size"
 }
 
 launch grasp
