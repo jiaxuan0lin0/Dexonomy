@@ -43,6 +43,8 @@ slurm-*.err
 /reports/
 /tmp/
 MUJOCO_LOG.TXT
+# MJCF dump written by MuJoCo envs created with debug_render/debug_view
+/debug.xml
 /task/
 
 # Generated NumPy data is excluded by default. Hand initialization templates
