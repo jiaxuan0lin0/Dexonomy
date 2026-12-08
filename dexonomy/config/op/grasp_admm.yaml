@@ -40,6 +40,7 @@ grasp:
     qp:
       thre: 0.001  # the qp error should be less than this threshold
       miu_coef: [0.6, 0.0]  # tangential and torsional friction coefficient
+      squeeze_scale: 10  # the squeeze torque: J^T (this x the QP's contact forces); Dexonomy's own 10
   
 pregrasp:
   step: 20

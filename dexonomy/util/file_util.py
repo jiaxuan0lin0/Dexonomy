@@ -84,6 +84,23 @@ def load_scene_cfg(scene_path: str) -> dict:
     return scene_cfg
 
 
+def task_object_cfg(scene_cfg: dict) -> tuple[str, dict]:
+    """Return ``(name, cfg)`` of the scene's task object.
+
+    A single-entry scene returns that entry, exactly as before.  A scene may
+    additionally contain planes (e.g. a table); anything else is rejected.
+    """
+    scene = scene_cfg["scene"]
+    if len(scene) == 1:
+        return next(iter(scene.items()))
+    name = scene_cfg.get("task", {}).get("obj_name")
+    if name not in scene or any(
+        v["type"] != "plane" for k, v in scene.items() if k != name
+    ):
+        raise ValueError("Only single-object scenes (plus planes) are supported")
+    return name, scene[name]
+
+
 def _safe_wrapper_func(func, param):
     try:
         return func(param)

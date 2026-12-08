@@ -20,7 +20,7 @@ import numpy as np
 import torch
 import trimesh
 
-from dexonomy.util.file_util import load_scene_cfg
+from dexonomy.util.file_util import load_scene_cfg, task_object_cfg
 from dexonomy.util.warp_util import WarpMeshClosest
 
 
@@ -42,12 +42,11 @@ def _canonical_tuple(value) -> tuple:
 
 def mesh_cache_key(data: dict, legacy_api: bool, device: torch.device) -> tuple:
     if legacy_api:
-        scene = data["scene_cfg"]["scene"]
+        scene_cfg = data["scene_cfg"]
     else:
-        scene = load_scene_cfg(data["scene_path"])["scene"]
-    if len(scene) != 1:
-        raise ValueError("Only single-object scenes are supported")
-    obj_cfg = next(iter(scene.values()))
+        scene_cfg = load_scene_cfg(data["scene_path"])
+    # Single-object scenes behave as before; planes (e.g. a table) may be added.
+    _, obj_cfg = task_object_cfg(scene_cfg)
     return (
         os.path.abspath(obj_cfg["file_path"]),
         _canonical_tuple(obj_cfg["scale"]),

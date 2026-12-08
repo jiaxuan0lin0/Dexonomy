@@ -32,7 +32,7 @@ from dexonomy.qp.qp_single import (
     QPShadowMismatch,
 )
 from dexonomy.util.np_util import np_array32
-from dexonomy.util.file_util import load_scene_cfg, safe_wrapper
+from dexonomy.util.file_util import load_scene_cfg, safe_wrapper, task_object_cfg
 from dexonomy.util.path_log import PathLogSpool, sigterm_as_exit
 from dexonomy.util.packed_dataset import (
     PackedDatasetManifest,
@@ -172,11 +172,11 @@ def _acquire_mujoco_env(
 
 def load_obj_trimesh(data: dict, legacy_api=False):
     if legacy_api:
-        scene_cfg = data["scene_cfg"]["scene"]
+        full_scene_cfg = data["scene_cfg"]
     else:
-        scene_cfg = load_scene_cfg(data["scene_path"])["scene"]
-    assert len(scene_cfg) == 1, "Only single object is supported now."
-    obj_name, obj_cfg = list(scene_cfg.items())[0]
+        full_scene_cfg = load_scene_cfg(data["scene_path"])
+    # Single-object scenes behave as before; planes (e.g. a table) may be added.
+    obj_name, obj_cfg = task_object_cfg(full_scene_cfg)
     assert obj_cfg['type'] == 'rigid_object', "Only rigid object is supported now"
     obj_mesh_tri = trimesh.load_mesh(obj_cfg['file_path'])
     # scale and translate
@@ -627,6 +627,96 @@ def project_to_hand_scalar_oracle(
 
 
 
+PRIOR_STIFFNESS_KEYS = (
+    "prior_joint_stiffness",
+    "prior_wrist_trans_stiffness",
+    "prior_wrist_rot_stiffness",
+)
+
+
+def _optional_grasp_value(grasp_cfg, name: str):
+    """Value of an optional ``op.grasp`` key (dict or OmegaConf), or None if unset."""
+    try:
+        return _cfg_value(grasp_cfg, name, None)
+    except Exception:  # missing keys of struct configs
+        return None
+
+
+def _optional_sim_overrides(grasp_cfg) -> dict:
+    """MuJoCo_OptCfg overrides from optional config keys (none by default).
+
+    ``op.grasp.plane_margin`` replaces the optimisation's 0.02 m plane margin,
+    which otherwise keeps every hand geom 2 cm above a table plane.
+    """
+    plane_margin = _optional_grasp_value(grasp_cfg, "plane_margin")
+    return {} if plane_margin is None else {"plane_margin": float(plane_margin)}
+
+
+def _uses_scalar_only_options(grasp_cfg) -> bool:
+    """True if an option only the per-sample (scalar) path implements is on."""
+    if _optional_sim_overrides(grasp_cfg):
+        return True
+    return any(float(_optional_grasp_value(grasp_cfg, k) or 0.0) > 0 for k in PRIOR_STIFFNESS_KEYS)
+
+
+class InitPosePrior:
+    """Optional pull of the hand towards a reference pose during GraspADMM.
+
+    Off unless one of ``op.grasp.prior_joint_stiffness`` [N m/rad],
+    ``prior_wrist_trans_stiffness`` [N/m] or ``prior_wrist_rot_stiffness``
+    [N m/rad] is positive; none of them is in the default config, so existing
+    runs are unchanged.  The reference is the record's optional ``prior_qpos``
+    (e.g. the unperturbed demonstration pose) or else its initial
+    ``grasp_qpos``.  Joints are pulled through the position-actuator targets
+    (extra torque ``k (q_ref - q)``); the free hand root gets a spring wrench
+    towards the reference wrist pose.  Applied after the contact springs of
+    every hand step, before MuJoCo integrates.
+    """
+
+    def __init__(self, sim_env: MuJoCo_OptEnv, ref_qpos: np.ndarray, k_joint: float,
+                 k_trans: float, k_rot: float):
+        model = sim_env._model
+        self.ref = np.asarray(ref_qpos, dtype=np.float64).reshape(-1)
+        self.k_joint, self.k_trans, self.k_rot = k_joint, k_trans, k_rot
+        self.joint_to_ctrl = sim_env._hand_qpos2ctrl_mat[:, 6:]
+        self.gain = np.asarray(model.actuator_gainprm[:, 0], dtype=np.float64)
+        self.root_id = model.body(sim_env._cfg.hand_prefix + "world").id
+
+    @classmethod
+    def from_cfg(cls, grasp_cfg, sim_env: MuJoCo_OptEnv, grasp_data: dict):
+        k = [float(_optional_grasp_value(grasp_cfg, key) or 0.0) for key in PRIOR_STIFFNESS_KEYS]
+        if not any(value > 0 for value in k):
+            return None
+        ref = grasp_data.get("prior_qpos")
+        if ref is None:
+            ref = grasp_data["grasp_qpos"][0]
+        return cls(sim_env, ref, *k)
+
+    def apply(self, sim_env: MuJoCo_OptEnv) -> None:
+        data = sim_env._data
+        q = np.asarray(sim_env.get_hand_qpos(), dtype=np.float64)
+        if self.k_joint > 0:
+            data.ctrl[:] += self.joint_to_ctrl @ (self.ref[7:] - q[7:]) * (self.k_joint / self.gain)
+        if self.k_trans > 0 or self.k_rot > 0:
+            # Orientation error as a world-frame rotation vector: q_ref * q^-1.
+            err = np.zeros(4)
+            q_conj = np.zeros(4)
+            mujoco.mju_negQuat(q_conj, q[3:7])
+            mujoco.mju_mulQuat(err, self.ref[3:7], q_conj)
+            if err[0] < 0:
+                err = -err
+            rotvec = R.from_quat(err, scalar_first=True).as_rotvec()
+            mujoco.mj_applyFT(
+                sim_env._model,
+                data,
+                self.k_trans * (self.ref[:3] - q[:3]),
+                self.k_rot * rotvec,
+                q[:3].copy(),
+                self.root_id,
+                data.qfrc_applied,
+            )
+
+
 class GraspFilter:
     def __init__(self, cfg: dict, sim_env: MuJoCo_OptEnv, log_name: str):
         self.cfg = cfg
@@ -690,7 +780,16 @@ class GraspFilter:
         if wrench_error > qp_cfg.thre or contact_wrenches is None:
             logging.debug(f"{self.log_name} bad QP error {wrench_error}")
             return False
-        ho_c["wrench"] = 10 * contact_wrenches
+        # the squeeze's contact forces: the QP's (an internal distribution, its normal forces summing to about 1)
+        # scaled so that they sum to squeeze_force_n when given (the object's own need, the caller's: its weight over
+        # the friction with a safety factor), else times squeeze_scale (Dexonomy's own: 10)
+        force = qp_cfg.get("squeeze_force_n")
+        if force:
+            normal = np.abs(np.sum(contact_wrenches[:, :3] * np.asarray(ho_c["normal"])[:, :3], axis=1)).sum()
+            scale = float(force) / max(float(normal), 1e-9)
+        else:
+            scale = qp_cfg.get("squeeze_scale", 10)
+        ho_c["wrench"] = scale * contact_wrenches
         return True
 
     def _limit_filter(self) -> bool:
@@ -942,7 +1041,7 @@ def _single_grasp_impl_body(param):
         scene_cfg = load_scene_cfg(grasp_data["scene_path"])
     scene_seconds = time.perf_counter() - scene_start
     mujoco_init_start = time.perf_counter()
-    sim_cfg = MuJoCo_OptCfg(obj_margin=pregrasp_cfg.cdist)
+    sim_cfg = MuJoCo_OptCfg(obj_margin=pregrasp_cfg.cdist, **_optional_sim_overrides(grasp_cfg))
     sim_env, mujoco_cache_key, mujoco_cache_hit = _acquire_mujoco_env(
         backend=mujoco_model_backend,
         cache_size=mujoco_model_cache_size,
@@ -954,6 +1053,7 @@ def _single_grasp_impl_body(param):
     )
     sim_env.reset_qpos(grasp_data["grasp_qpos"][0])
     sim_env.set_obj_margin(grasp_cfg.cdist)
+    pose_prior = InitPosePrior.from_cfg(grasp_cfg, sim_env, grasp_data)
     mujoco_init_seconds = time.perf_counter() - mujoco_init_start
     
     grasp_filter = GraspFilter(grasp_cfg.filter, sim_env, f"{input_path} grasp")
@@ -1122,6 +1222,8 @@ def _single_grasp_impl_body(param):
             curr_diff = sim_env.apply_contact_forces_no_normal(
                 hand_cbody, hand_cpn_b, cp_cpu
             )
+            if pose_prior is not None:
+                pose_prior.apply(sim_env)
             runtime.add_time("mujoco_apply_forces_seconds", time.perf_counter() - apply_start)
             sim_step_start = time.perf_counter()
             sim_env.step_sim(grasp_cfg.substep)
@@ -1159,6 +1261,8 @@ def _single_grasp_impl_body(param):
         hand_cpn_b = sim_env.transform_cpn_w2b(hand_cbody, grasp_data["hand_cpn_w"])
         for ii in range(20):
             curr_diff = sim_env.apply_contact_forces(hand_cbody, hand_cpn_b, obj_cpn_w)
+            if pose_prior is not None:
+                pose_prior.apply(sim_env)
             sim_env.step_sim(10)
             if ii == 0 or np.max(prev_diff - curr_diff) > 1e-4:
                 prev_diff = np.copy(curr_diff)
@@ -2619,6 +2723,9 @@ def _batch2_scene_config_signature(param) -> tuple | None:
             return None
         grasp_cfg = _cfg_value(op_cfg, "grasp", missing)
         if grasp_cfg is missing:
+            return None
+        if _uses_scalar_only_options(grasp_cfg):
+            # Optional regulariser / plane margin exist only in the scalar path.
             return None
         if _cfg_value(cfg, "strict_worker_errors", missing) is not True:
             return None
