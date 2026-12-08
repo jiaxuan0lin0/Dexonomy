@@ -1,0 +1,3 @@
+xml_path: ${asset_root}/hand/wuji_left/left.xml
+color: [0.75, 0.75, 0.78, 1.0]
+arm_hand:

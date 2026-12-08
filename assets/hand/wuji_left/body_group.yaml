@@ -1,0 +1,18 @@
+body_group:
+  # Index finger
+  - [l_index_finger_proximal_abd, l_index_finger_middle, l_index_finger_distal]
+
+  # Middle finger
+  - [l_middle_finger_proximal_abd, l_middle_finger_middle, l_middle_finger_distal]
+
+  # Ring finger
+  - [l_ring_finger_proximal_abd, l_ring_finger_middle, l_ring_finger_distal]
+
+  # Pinky finger
+  - [l_pinky_proximal_abd, l_pinky_middle, l_pinky_distal]
+
+  # Thumb
+  - [l_thumb_proximal_abd, l_thumb_middle, l_thumb_distal]
+
+  # Palm -- must remain the last group
+  - [l_wrist]

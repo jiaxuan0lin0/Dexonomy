@@ -1,0 +1,7 @@
+# Wuji 16_Lateral: fitted by tools/wuji/fit_wuji_templates.py on a slab (thickness 0.015 m).
+# Fingers started from Sharpa 16_Lateral mapped joint by joint, the thumb from a hand-picked
+# opposition pose; joint order follows right.xml.
+qpos: [0.2286, -0.0296, 0.4607, 0.2235, 0.7802, -0.2987, 1.6348, 1.1703, 1.4640, -0.1430, 1.3386, 1.3400, 1.4576, -0.0970, 1.3473, 1.3500, 1.4688, -0.0232, 1.3600, 1.3600]
+contact:
+  r_index_finger_middle: 5
+  r_thumb_distal: 0

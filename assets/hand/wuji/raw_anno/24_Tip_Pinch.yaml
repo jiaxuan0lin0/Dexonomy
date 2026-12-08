@@ -1,0 +1,7 @@
+# Wuji 24_Tip_Pinch: fitted by tools/wuji/fit_wuji_templates.py on a slab (thickness 0.04 m).
+# Fingers started from Sharpa 24_Tip_Pinch mapped joint by joint, the thumb from a hand-picked
+# opposition pose; joint order follows right.xml.
+qpos: [1.0572, -0.5536, 0.2414, 0.1159, 0.5524, 0.5976, 0.8737, 0.1667, 0.2421, -0.0473, 0.7000, 0.7000, 0.2782, -0.0395, 0.7783, 0.7857, 0.4300, -0.0520, 0.6800, 0.6700]
+contact:
+  r_index_finger_distal: 0
+  r_thumb_distal: 0

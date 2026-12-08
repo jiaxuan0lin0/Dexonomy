@@ -1,0 +1,22 @@
+# Left hand: mirrored from assets/hand/wuji/raw_anno/1_Large_Diameter.yaml with the same joint values
+# (the official left model is the right one mirrored in y); body names r_ -> l_.
+# Wuji 1_Large_Diameter: fitted by tools/wuji/fit_wuji_templates.py on a cylinder (radius 0.035 m).
+# Fingers started from a 70 mm wrap estimate, the thumb from a hand-picked
+# opposition pose; joint order follows right.xml.
+qpos: [0.6426, -1.3840, 1.0109, 0.8864, 1.1823, -0.3704, 1.1101, 0.4780, 1.3131, -0.2792, 0.6850, 0.7573, 1.1008, -0.2969, 0.7389, 0.7273, 0.8609, -0.3265, 0.6964, 0.7004]
+contact:
+  l_index_finger_proximal_abd: 0
+  l_index_finger_middle: 0
+  l_index_finger_distal: 0
+  l_middle_finger_proximal_abd: 0
+  l_middle_finger_middle: 0
+  l_middle_finger_distal: 0
+  l_ring_finger_proximal_abd: 0
+  l_ring_finger_middle: 0
+  l_ring_finger_distal: 0
+  l_pinky_proximal_abd: 0
+  l_pinky_middle: 0
+  l_pinky_distal: 0
+  l_thumb_middle: 0
+  l_thumb_distal: 0
+  l_wrist: 0
