@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Drop exported USD objects onto the ground in Newton (CPU), spawned the way Isaac Lab does it.
 
-    python -B tools/check_training_newton.py --out output/datasets/sharpa_functional_grasp_pilot \
+    python -B tools/dataset/check_training_newton.py --out output/datasets/sharpa_functional_grasp_pilot \
         [--usd-dir DIR] [--objects 16] [--workers 16]
 
 Each object is referenced from its USD file under a prim carrying the grasp

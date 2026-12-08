@@ -2,11 +2,11 @@
 # Run COMMAND with the conda env, read-only assets and repository code on
 # node-local disk, bind-mounted back over their original paths.
 #
-#   usage: tools/run_node_local.sh COMMAND [ARG ...]
+#   usage: tools/production/run_node_local.sh COMMAND [ARG ...]
 #
 # Every Dexonomy stage opens thousands of small files (Python imports, scene
 # configs, meshes, hand STLs).  On NFS that is the dominant metadata load.
-# This wrapper copies the archives built by tools/build_node_cache.py to local
+# This wrapper copies the archives built by tools/production/build_node_cache.py to local
 # disk once per node (cached by content hash, so later jobs on the same node
 # reuse them), snapshots dexonomy/ and tools/ for this job, and uses bwrap to
 # mount everything at the original paths.  Path strings recorded in outputs or
@@ -105,7 +105,7 @@ main() {
     echo "usage: $0 COMMAND [ARG ...]" >&2
     exit 64
   fi
-  repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+  repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
   bundles=${DEXONOMY_NODE_BUNDLES:-$repo/output/node_cache}
   cache=${DEXONOMY_NODE_CACHE:-${SLURM_TMPDIR:-/tmp}/dexonomy-node-$(id -u)}
 
@@ -123,7 +123,7 @@ main() {
   fi
 
   [[ -f $bundles/current.env ]] || {
-    echo "no node cache archives at $bundles; run tools/build_node_cache.py on the storage node" >&2
+    echo "no node cache archives at $bundles; run tools/production/build_node_cache.py on the storage node" >&2
     exit 1
   }
   # shellcheck disable=SC1091

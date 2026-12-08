@@ -10,7 +10,7 @@ from unittest import mock
 
 import numpy as np
 
-from tools import run_epoch_pipeline
+from tools.production import run_epoch_pipeline
 
 
 class EpochPipelineBarrierAllGpusTest(unittest.TestCase):
@@ -25,8 +25,8 @@ class EpochPipelineBarrierAllGpusTest(unittest.TestCase):
         self.repo = Path(self.temp_dir.name) / "repo"
         (self.repo / "dexonomy").mkdir(parents=True)
         (self.repo / "dexonomy" / "main.py").write_text("# fixture\n")
-        tools_dir = self.repo / "tools"
-        tools_dir.mkdir()
+        tools_dir = self.repo / "tools" / "production"
+        tools_dir.mkdir(parents=True)
         mps_wrapper = tools_dir / "run_with_cuda_mps.sh"
         mps_wrapper.write_text("#!/bin/sh\nexec \"$@\"\n")
         mps_wrapper.chmod(0o755)
@@ -885,7 +885,7 @@ class EpochPipelineBarrierAllGpusTest(unittest.TestCase):
         )
         self.assertEqual(
             command[0],
-            str((self.repo / "tools" / "run_with_cuda_mps.sh").resolve()),
+            str((self.repo / "tools" / "production" / "run_with_cuda_mps.sh").resolve()),
         )
         self.assertEqual(command[1], "/bin/true")
         overrides = {

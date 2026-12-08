@@ -20,7 +20,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path, PurePosixPath
 
 try:
-    from tools.exact_npy_pack import (
+    from tools.production.exact_npy_pack import (
         FaultInjector,
         PackError,
         PackReader,
@@ -30,7 +30,7 @@ try:
         source_bundle_identity,
     )
 except ModuleNotFoundError as exc:
-    # ``python tools/exact_npy_dataset.py`` puts tools/, not the repository
+    # ``python tools/production/exact_npy_dataset.py`` puts tools/, not the repository
     # root, on sys.path.  Keep direct CLI execution dependency-free.
     if exc.name != "tools":
         raise

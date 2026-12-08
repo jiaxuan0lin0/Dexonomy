@@ -39,16 +39,16 @@ from pathlib import Path, PurePosixPath
 from typing import Iterable, Sequence
 
 try:
-    from tools.exact_npy_dataset import (
+    from tools.production.exact_npy_dataset import (
         BUILD_MARKER as EXACT_NPY_BUILD_MARKER,
         DATASET_MANIFEST as EXACT_NPY_DATASET_MANIFEST,
         ExactNpyDataset,
         PackError as ExactNpyPackError,
         build_dataset as build_exact_npy_dataset,
     )
-    from tools.exact_npy_pack import PackReader as ExactNpyPackReader
+    from tools.production.exact_npy_pack import PackReader as ExactNpyPackReader
 except ModuleNotFoundError as exc:
-    # Direct ``python tools/run_epoch_pipeline.py`` execution puts tools/ on
+    # Direct ``python tools/production/run_epoch_pipeline.py`` execution puts tools/ on
     # sys.path rather than the repository root.
     if exc.name != "tools":
         raise
@@ -104,7 +104,7 @@ def eval_config_id(hand: str = "sharpa") -> str:
 
 
 # Module-level so every commit builder/validator reads it at call time;
-# tools/run_family.py sets it to eval_config_id(<run hand>) before any stage.
+# tools/production/run_family.py sets it to eval_config_id(<run hand>) before any stage.
 EVAL_CONFIG_ID = eval_config_id("sharpa")
 
 # This is the exact, cumulatively validated Sharpa CUDA production path.  The
@@ -194,7 +194,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--repo",
-        default=str(Path(__file__).resolve().parents[1]),
+        default=str(Path(__file__).resolve().parents[2]),
         help="Dexonomy repository root",
     )
     parser.add_argument(
@@ -694,7 +694,7 @@ def _grasp_command(
         )
     command.extend(f"{key}={value}" for key, value in _base_grasp_overrides(args).items())
     mps_wrapper = (
-        Path(args.repo).expanduser().resolve() / "tools" / "run_with_cuda_mps.sh"
+        Path(args.repo).expanduser().resolve() / "tools" / "production" / "run_with_cuda_mps.sh"
     )
     command.insert(0, str(mps_wrapper))
     return command
@@ -1088,7 +1088,7 @@ def _publish_epoch_catalog(
         )
         from dexonomy.util.grasp_result_bundle import GraspResultError
         try:
-            from tools.template_catalog import (
+            from tools.production.template_catalog import (
                 publish_template_epoch,
                 publish_template_epoch_from_eligible_manifest,
             )
@@ -1320,7 +1320,7 @@ def _bootstrap_epoch0_catalog(
     try:
         from dexonomy.util.template_catalog import TemplateCatalogError
         try:
-            from tools.template_catalog import publish_template_epoch
+            from tools.production.template_catalog import publish_template_epoch
         except ModuleNotFoundError as exc:
             if exc.name != "tools":
                 raise
@@ -3618,7 +3618,7 @@ def _prepare_run(
     repo = Path(args.repo).expanduser().resolve()
     if not (repo / "dexonomy" / "main.py").is_file():
         raise PipelineError(f"not a Dexonomy repository: {repo}")
-    mps_wrapper = repo / "tools" / "run_with_cuda_mps.sh"
+    mps_wrapper = repo / "tools" / "production" / "run_with_cuda_mps.sh"
     if not mps_wrapper.is_file() or not os.access(mps_wrapper, os.X_OK):
         raise PipelineError(f"CUDA MPS wrapper is missing or not executable: {mps_wrapper}")
     template_dir = _resolve_from(repo, args.template_dir)

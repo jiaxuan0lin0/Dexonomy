@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tools import campaign_lane, campaign_watchdog
+from tools.production import campaign_lane, campaign_watchdog
 
 
 def make_campaign(root: Path, ordinals=(3, 1, 2)) -> dict:

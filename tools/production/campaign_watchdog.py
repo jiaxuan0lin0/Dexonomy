@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Keep a campaign's lanes running until every family reaches its epoch limit.
 
-    python tools/campaign_watchdog.py --campaign output/production/<campaign>
+    python tools/production/campaign_watchdog.py --campaign output/production/<campaign>
 
 Every ``--interval`` seconds it
 
@@ -29,7 +29,7 @@ import sys
 import time
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 LOGS = REPO / "output" / "slurm_logs"
 PROGRESS = re.compile(r"(epoch \d+ \w+) progress: (\d+)/(\d+)")
 

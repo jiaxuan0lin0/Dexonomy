@@ -26,10 +26,10 @@ if [[ -f "$manifest" ]]; then
   [[ -d "$source_root" ]] || { echo "manifest exists but source root is missing: $source_root" >&2; exit 2; }
   echo "using existing initialization manifest: $manifest"
 else
-  tools/run_multi_gpu_initialization.sh "$source_save_dir" "$gpu_count" "$init_n_cfg"
-  "$python_bin" tools/build_init_manifest.py \
+  tools/manifest/run_multi_gpu_initialization.sh "$source_save_dir" "$gpu_count" "$init_n_cfg"
+  "$python_bin" tools/manifest/build_init_manifest.py \
     --source-root "$source_root" \
     --output "$manifest"
 fi
 
-exec tools/run_multi_gpu_production.sh "$run_name" "$gpu_count"
+exec tools/manifest/run_multi_gpu_production.sh "$run_name" "$gpu_count"

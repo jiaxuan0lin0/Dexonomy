@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export successful grasps as object-sharded npz files for RL training.
 
-    python tools/export_training_grasps.py \
+    python tools/dataset/export_training_grasps.py \
         --campaign output/production/sharpa_dgn_full_e10_catalog_v3_onegpu \
         --out output/datasets/sharpa_functional_grasp [--shards 0] [--workers 6]
 
@@ -52,11 +52,11 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from dexonomy.util.eval_result_bundle import EvalCommitReader, _bit  # noqa: E402
 from dexonomy.util.grasp_result_bundle import GraspResultBundleReader  # noqa: E402
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 SCENES = REPO / "assets/object/DGN_5k/scene_cfg"
 # Joint order of assets/hand/sharpa/right.xml, identical to SHARPA_JOINT_NAMES of the RL repo.
 JOINT_NAMES = (

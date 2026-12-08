@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Animate pregrasp -> grasp -> squeeze for successful grasps on several objects.
 
-    python tools/render_pregrasp_animation.py --out output/visualization/pregrasp_animation
+    python tools/viz/render_pregrasp_animation.py --out output/visualization/pregrasp_animation
 
 For each listed family, one successful grasp is taken from the family's last
 completed epoch, each on a different object category.  Keyframes are the
@@ -17,9 +17,13 @@ import json
 import math
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 os.environ.setdefault("MUJOCO_GL", "egl")
+# Direct execution (python tools/viz/render_pregrasp_animation.py) puts only
+# tools/viz on sys.path; the imports below need the repository root.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import mujoco
 import numpy as np
@@ -29,9 +33,9 @@ from dexonomy.sim import HandCfg, MuJoCo_OptCfg, MuJoCo_VisEnv
 from dexonomy.util.eval_result_bundle import EvalCommitReader, _bit
 from dexonomy.util.file_util import load_scene_cfg
 from dexonomy.util.grasp_result_bundle import GraspResultBundleReader
-from tools.render_sharpa_grasp_gallery import HAND_RGBA, OBJECT_RGBA, load_font, visual_bounds
+from tools.viz.render_sharpa_grasp_gallery import HAND_RGBA, OBJECT_RGBA, load_font, visual_bounds
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 TILE_W, TILE_H, CAPTION_H = 480, 360, 50
 FPS = 30
 STEPS = 12  # displayed frames per keyframe interval

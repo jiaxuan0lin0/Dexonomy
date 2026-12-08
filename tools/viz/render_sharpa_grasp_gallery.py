@@ -22,7 +22,7 @@ from dexonomy.sim import HandCfg, MuJoCo_OptCfg, MuJoCo_VisEnv
 from dexonomy.util.file_util import load_scene_cfg
 
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_HAND_XML = REPO_ROOT / "assets/hand/sharpa/right.xml"
 VIEW_WIDTH = 480
 VIEW_HEIGHT = 360

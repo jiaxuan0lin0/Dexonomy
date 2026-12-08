@@ -14,7 +14,7 @@ from dexonomy.util.template_catalog import (
     _canonical_json_bytes,
     _catalog_identity,
 )
-from tools.template_catalog import publish_template_epoch
+from tools.production.template_catalog import publish_template_epoch
 
 
 class OneShotFault:

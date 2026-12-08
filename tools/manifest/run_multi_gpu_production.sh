@@ -37,7 +37,7 @@ if [[ -d "$manifest_dir" && -n "$(find "$manifest_dir" -mindepth 1 -maxdepth 1 -
   echo "using existing manifest shards: $manifest_dir"
 else
   srun --nodes=1 --ntasks=1 --cpus-per-task="$utility_cpus" --exact \
-    "$python_bin" tools/shard_manifest.py \
+    "$python_bin" tools/manifest/shard_manifest.py \
     --manifest "$manifest" \
     --source-root "$source_root" \
     --output-dir "$manifest_dir" \
@@ -45,7 +45,7 @@ else
 fi
 
 srun --nodes=1 --ntasks=1 --cpus-per-task="$utility_cpus" --exact \
-  "$python_bin" tools/verify_manifest_shards.py \
+  "$python_bin" tools/manifest/verify_manifest_shards.py \
   --manifest "$manifest" \
   --shard-dir "$manifest_dir" \
   --shards "$gpu_count"
@@ -55,7 +55,7 @@ launch() {
   srun --nodes=1 --ntasks="$gpu_count" --cpus-per-task=16 --gpus-per-task=1 \
     --gpu-bind=single:1 --cpu-bind=cores --hint=nomultithread \
     --kill-on-bad-exit=1 --exact \
-    tools/run_multi_gpu_production_shard.sh \
+    tools/manifest/run_multi_gpu_production_shard.sh \
     "$mode" "$run_name" "$manifest_dir" "$source_root" "$workers" "$cache_size"
 }
 
@@ -65,8 +65,8 @@ launch eval
 shard_root="$save_root/$run_name/shards"
 merged_root="$save_root/$run_name/merged"
 srun --nodes=1 --ntasks=1 --cpus-per-task="$utility_cpus" --exact \
-  "$python_bin" tools/verify_outputs.py --manifest "$manifest" --shard-root "$shard_root"
+  "$python_bin" tools/manifest/verify_outputs.py --manifest "$manifest" --shard-root "$shard_root"
 srun --nodes=1 --ntasks=1 --cpus-per-task="$utility_cpus" --exact \
-  "$python_bin" tools/merge_shards.py --shard-root "$shard_root" --output-root "$merged_root" --resume
+  "$python_bin" tools/manifest/merge_shards.py --shard-root "$shard_root" --output-root "$merged_root" --resume
 srun --nodes=1 --ntasks=1 --cpus-per-task="$utility_cpus" --exact \
-  "$python_bin" tools/verify_outputs.py --manifest "$manifest" --shard-root "$merged_root"
+  "$python_bin" tools/manifest/verify_outputs.py --manifest "$manifest" --shard-root "$merged_root"

@@ -2,7 +2,7 @@
 # Build the RL training dataset on a compute node, check it and pack it.
 #
 #   srun --overlap --jobid=<job on crane7> -w crane7 -c 96 \
-#       tools/run_training_export.sh output/datasets/sharpa_functional_grasp [shard ...]
+#       tools/dataset/run_training_export.sh output/datasets/sharpa_functional_grasp [shard ...]
 #
 # Run it on crane7: the check loads Newton from the RL repo's .venv, which needs
 # glibc >= 2.32.  Inputs come from the node-local asset copy (staged from
@@ -52,21 +52,21 @@ cd "$REPO"
 echo "$(hostname): $WORKERS workers, out $OUT, shards ${*:-all}"
 
 if [ "${SKIP_GRASPS:-0}" != 1 ]; then
-    "$DEX_PY" tools/export_training_grasps.py --campaign "$CAMPAIGN" --out "$BUILD" "${SHARD_ARGS[@]}" \
+    "$DEX_PY" tools/dataset/export_training_grasps.py --campaign "$CAMPAIGN" --out "$BUILD" "${SHARD_ARGS[@]}" \
         --workers 33
 fi
-"$DEX_PY" tools/export_training_assets.py --out "$BUILD" "${SHARD_ARGS[@]}" --objects-root "$OBJECTS" \
+"$DEX_PY" tools/dataset/export_training_assets.py --out "$BUILD" "${SHARD_ARGS[@]}" --objects-root "$OBJECTS" \
     --usd-dir "$WORK/usd" --workers "$WORKERS"
 # checks run on CPU only: never create CUDA contexts on GPUs other jobs are using
-CUDA_VISIBLE_DEVICES= "$RL_PY" -B tools/check_training_dataset.py --out "$BUILD" --usd-dir "$WORK/usd" \
+CUDA_VISIBLE_DEVICES= "$RL_PY" -B tools/dataset/check_training_dataset.py --out "$BUILD" --usd-dir "$WORK/usd" \
     --objects-root "$OBJECTS" --hand-xml "$HAND_XML" --workers "$WORKERS" \
     --grasps-per-object "${GRASPS_PER_OBJECT:-20}"
 # USD 25.05's multithreaded physics parser (RL .venv) crashes at random on objects with many colliders
-CUDA_VISIBLE_DEVICES= PXR_WORK_THREAD_LIMIT=1 "$RL_PY" -B tools/check_training_newton.py --out "$BUILD" --usd-dir "$WORK/usd" \
+CUDA_VISIBLE_DEVICES= PXR_WORK_THREAD_LIMIT=1 "$RL_PY" -B tools/dataset/check_training_newton.py --out "$BUILD" --usd-dir "$WORK/usd" \
     --objects "${NEWTON_OBJECTS:-16}" --workers "$WORKERS"
 
 tar -C "$WORK" -cf "$OUT/.usd.tar.partial" usd
 mv "$OUT/.usd.tar.partial" "$OUT/usd.tar"
-"$DEX_PY" tools/pack_training_dataset.py --build "$BUILD" --out "$OUT" --workers "$WORKERS"
+"$DEX_PY" tools/dataset/pack_training_dataset.py --build "$BUILD" --out "$OUT" --workers "$WORKERS"
 rm -f "$BUILD"/shard_*.npz "$BUILD/objects.npz"
 echo "done: $(du -sh "$OUT" | cut -f1) in $OUT, $(ls "$WORK/usd" | wc -l) objects"

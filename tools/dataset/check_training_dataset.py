@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sanity checks for an exported RL training dataset.
 
-    python -B tools/check_training_dataset.py --out output/datasets/sharpa_functional_grasp_pilot \
+    python -B tools/dataset/check_training_dataset.py --out output/datasets/sharpa_functional_grasp_pilot \
         [--usd-dir DIR] [--objects-root DIR] [--workers 32]
 
 Checks what export_training_grasps.py and export_training_assets.py wrote:
@@ -38,7 +38,7 @@ from scipy.spatial import ConvexHull
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from export_training_assets import LARGEST_SCALE, MASS_KG, OBJECTS, gpu_ok, load_vertices  # noqa: E402
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 HAND_XML = REPO / "assets/hand/sharpa/right.xml"
 MARGIN = 0.002  # report hand-object pairs closer than 2 mm
 TOUCH = 0.001  # a hand body touches the object when within 1 mm

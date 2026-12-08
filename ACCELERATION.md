@@ -69,7 +69,7 @@ A catalog epoch of one family is a strict init → grasp → eval barrier over
 34,182 scene configurations (341,820 init records). The original family runner
 assigned whole templates to GPUs round-robin, so a single family initialized on
 one GPU while the others idled, and every stage opened its small input files
-over NFS. `tools/run_family.py` changes only execution:
+over NFS. `tools/production/run_family.py` changes only execution:
 
 - **Init on every GPU.** `op.object.batch_shard_index/count` gives each process
   every n-th batch. Batch membership, the batch sample key, and all derived

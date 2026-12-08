@@ -5,8 +5,8 @@ from argparse import Namespace
 from pathlib import Path
 from unittest import mock
 
-from tools import run_epoch_pipeline as ep
-from tools import run_family
+from tools.production import run_epoch_pipeline as ep
+from tools.production import run_family
 
 
 TEMPLATE_NAMES = [

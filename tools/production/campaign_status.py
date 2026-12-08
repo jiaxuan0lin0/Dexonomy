@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Summarize epoch checkpoints of every family in a production campaign.
 
-    python tools/campaign_status.py output/production/sharpa_dgn_full_e10_catalog_v3_onegpu --target 5
+    python tools/production/campaign_status.py output/production/sharpa_dgn_full_e10_catalog_v3_onegpu --target 5
 
 Only ``epochs/epoch_XX/checkpoint.json`` files are read (a few hundred small
 files), never the data trees.  Exit status 1 when some family is below target.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pack an exported dataset into the training layout: self-contained shards, no redundancy.
 
-    python tools/pack_training_dataset.py --build output/datasets/sharpa_functional_grasp_build \
+    python tools/dataset/pack_training_dataset.py --build output/datasets/sharpa_functional_grasp_build \
         --out output/datasets/sharpa_functional_grasp [--workers 16]
 
 --build holds what export_training_grasps.py / export_training_assets.py wrote

@@ -14,7 +14,7 @@ from dexonomy.util.grasp_result_bundle import (
     process_input_bundle,
     serialize_npy_dict,
 )
-from tools.exact_npy_pack import create_bundle_from_records
+from tools.production.exact_npy_pack import create_bundle_from_records
 
 
 class OneShotFault:

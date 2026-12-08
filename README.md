@@ -21,6 +21,22 @@ The [Dexonomy project page](https://pku-epic.github.io/Dexonomy/) links to the o
 
 This repository is not an official upstream release. It changes execution backends and scheduling, not the grasp optimization problem. For an introduction to GraspADMM, see [getting_started/3_ADMM.md](getting_started/3_ADMM.md).
 
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `dexonomy/` | The library: init, GraspADMM, evaluation, MuJoCo environments, and `optimize_grasps.py` for refining given hand poses in-process. |
+| `assets/hand/` | Hand models and grasp templates: `sharpa`, `sharpa_rl` (the RL project's joint limits and drive gains; used for all new data), `wuji`, `wuji_left`, and the upstream hands. |
+| `tools/production/` | Template-family production: `run_family.py` with its epoch runner and template catalog, the node-local runtime, and campaign lanes, watchdog, and status. |
+| `tools/manifest/` | The manifest-sharded multi-GPU workflow described below. |
+| `tools/dataset/` | Export, check, and pack the RL training dataset. |
+| `tools/hands/` | Build the `sharpa_rl` and Wuji hand models, annotations, and templates. |
+| `tools/viz/` | Grasp galleries and pregrasp animations. |
+| `slurm/` | Batch scripts for one family (`dexonomy_family`) and for campaign lanes and their watchdog. |
+| `tests/` | Unit tests, for example `python -m unittest tests.test_run_family`; run them on a compute node. |
+
+The per-node v2–v9 production supervisors, the acceleration A/B gates (`tools/accel_lab`), and their tests were removed after the DGN campaign finished. They remain available at the git tag `archive/sharpa-dgn-production`.
+
 ## Installation
 
 The recommended environment is defined in [environment.yml](environment.yml). It uses Python 3.10, installs the CUDA 12.8 PyTorch build, and installs Dexonomy in editable mode.
@@ -93,7 +109,7 @@ export SOURCE_SAVE_DIR=output/production_source
 export SOURCE_INIT_ROOT="${SOURCE_SAVE_DIR}/init_data"
 export INIT_N_CFG=100
 
-tools/run_multi_gpu_initialization.sh \
+tools/manifest/run_multi_gpu_initialization.sh \
   "$SOURCE_SAVE_DIR" \
   "$GPU_COUNT" \
   "$INIT_N_CFG"
@@ -112,7 +128,7 @@ the allocated compute node:
 
 ```bash
 mkdir -p manifests
-python tools/build_init_manifest.py \
+python tools/manifest/build_init_manifest.py \
   --source-root "$SOURCE_INIT_ROOT" \
   --output manifests/all.json
 
@@ -169,7 +185,7 @@ python dexonomy/visualize_obj.py output/sharpa_demo_sharpa/vis_3d/grasp
 A production campaign runs every Sharpa template family through the
 append-only template catalog: each epoch initializes from the catalog of all
 earlier epochs, refines with GraspADMM, evaluates, and publishes the eligible
-successes as the next catalog delta. `tools/run_family.py` runs or resumes one
+successes as the next catalog delta. `tools/production/run_family.py` runs or resumes one
 family on one node with whatever GPUs and CPUs the job was given.
 
 ### One-time node cache
@@ -179,7 +195,7 @@ on the storage node (where `/data` is a local disk), and rebuild them whenever
 the conda environment or `assets/` change:
 
 ```bash
-python3 tools/build_node_cache.py   # writes output/node_cache/{env,assets}-*.tar.zst
+python3 tools/production/build_node_cache.py   # writes output/node_cache/{env,assets}-*.tar.zst
 ```
 
 ### Run or resume a family
@@ -203,7 +219,7 @@ scene configurations). Useful options:
 | `--init-procs-per-gpu` | `2` | Batch-interleaved init shards per GPU. |
 | `--plan-only` | off | Validate the run and print the plan without starting anything. |
 
-`tools/campaign_status.py <campaign> --target 5` lists completed epochs of all
+`tools/production/campaign_status.py <campaign> --target 5` lists completed epochs of all
 families by reading only their checkpoint files.
 
 ### What the runner guarantees
@@ -216,7 +232,7 @@ families by reading only their checkpoint files.
   process (verified on 800 records with the epoch-1 catalog).
 - **Full node use.** Init runs on every selected GPU; all GPU stages share one
   CUDA MPS daemon; grasp and eval process counts follow the CPU allocation.
-- **Few files on NFS.** `tools/run_node_local.sh` unpacks the conda environment
+- **Few files on NFS.** `tools/production/run_node_local.sh` unpacks the conda environment
   and the read-only assets on local NVMe (cached per node by content hash),
   snapshots `dexonomy/` and `tools/` for the job, and bind-mounts them back at
   their original paths with `bwrap`, so recorded paths and path-derived seeds
@@ -230,14 +246,14 @@ families by reading only their checkpoint files.
 
 ## Multi-GPU production
 
-Resource allocation is separate from Dexonomy execution, but manifest sharding and generation form one continuous compute-node workflow. `tools/run_multi_gpu_production.sh` performs the following steps inside an existing Slurm allocation:
+Resource allocation is separate from Dexonomy execution, but manifest sharding and generation form one continuous compute-node workflow. `tools/manifest/run_multi_gpu_production.sh` performs the following steps inside an existing Slurm allocation:
 
 ```text
 create shards → verify shards → grasp → eval → verify outputs → merge → verify merged output
 ```
 
 When neither `SOURCE_INIT_ROOT` nor `MANIFEST` exists yet,
-`tools/run_multi_gpu_from_scratch.sh` prepends initialization and manifest
+`tools/manifest/run_multi_gpu_from_scratch.sh` prepends initialization and manifest
 construction to that workflow:
 
 ```text
@@ -302,7 +318,7 @@ salloc \
 Then start the complete workflow from the allocation shell:
 
 ```bash
-tools/run_multi_gpu_from_scratch.sh "$RUN_NAME" "$GPU_COUNT"
+tools/manifest/run_multi_gpu_from_scratch.sh "$RUN_NAME" "$GPU_COUNT"
 ```
 
 ### Non-interactive submission
@@ -327,13 +343,13 @@ sbatch \
   --output="output/slurm_logs/%x-%j.out" \
   --error="output/slurm_logs/%x-%j.err" \
   --export=ALL \
-  --wrap='tools/run_multi_gpu_from_scratch.sh "$RUN_NAME" "$GPU_COUNT"'
+  --wrap='tools/manifest/run_multi_gpu_from_scratch.sh "$RUN_NAME" "$GPU_COUNT"'
 ```
 
 The from-scratch wrapper creates initialization data and the manifest only when
 `MANIFEST` does not exist. On a later submission with the same paths, it reuses
 the atomic manifest and enters the production runner directly. If you prepared
-both inputs separately, call `tools/run_multi_gpu_production.sh` instead.
+both inputs separately, call `tools/manifest/run_multi_gpu_production.sh` instead.
 
 The runner sends sharding, verification, and merge work to the allocated compute node as CPU-only `srun` steps, even when an interactive `salloc` shell remains on the login host. It then creates one independent one-GPU task per device with 12 workers per task. Each GPU task sees its assigned device as logical `cuda:0`; there is no NCCL traffic or cross-GPU tensor sharing. Existing shards are reused only after their exact union has been verified. Use a new `RUN_NAME` for every independent production run to avoid mixing outputs.
 

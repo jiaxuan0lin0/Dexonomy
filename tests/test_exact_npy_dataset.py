@@ -8,14 +8,14 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.exact_npy_dataset import (
+from tools.production.exact_npy_dataset import (
     DATASET_MANIFEST,
     ExactNpyDataset,
     build_dataset,
     create_bundle_shards,
     validate_dataset_manifest,
 )
-from tools.exact_npy_pack import (
+from tools.production.exact_npy_pack import (
     PackError,
     PackReader,
     create_bundle_from_records,

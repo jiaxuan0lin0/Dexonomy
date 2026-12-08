@@ -20,7 +20,7 @@ from dexonomy.util.packed_dataset import (
     PackedRecordRef,
     logical_input_path,
 )
-from tools.exact_npy_dataset import build_dataset, create_bundle_shards
+from tools.production.exact_npy_dataset import build_dataset, create_bundle_shards
 
 
 class _ImmediateIterator:

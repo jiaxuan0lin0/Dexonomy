@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tools import run_epoch_pipeline
+from tools.production import run_epoch_pipeline
 
 
 class EpochPipelinePackedInitStageTest(unittest.TestCase):

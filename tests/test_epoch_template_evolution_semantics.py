@@ -12,7 +12,7 @@ import numpy as np
 import dexonomy.op.gen_grasp_admm as grasp_module
 from dexonomy.op.gen_grasp_admm import SceneTaskChunk
 from dexonomy.util.template_catalog import TemplateCatalogReader
-from tools import run_epoch_pipeline
+from tools.production import run_epoch_pipeline
 
 
 def _override(command, prefix):
@@ -79,8 +79,8 @@ class EpochEvolutionFixture(unittest.TestCase):
         self.repo = Path(self.temporary.name) / "repo"
         (self.repo / "dexonomy").mkdir(parents=True)
         (self.repo / "dexonomy" / "main.py").write_text("# fixture\n")
-        tools = self.repo / "tools"
-        tools.mkdir()
+        tools = self.repo / "tools" / "production"
+        tools.mkdir(parents=True)
         wrapper = tools / "run_with_cuda_mps.sh"
         wrapper.write_text("#!/bin/sh\nexec \"$@\"\n")
         wrapper.chmod(0o755)

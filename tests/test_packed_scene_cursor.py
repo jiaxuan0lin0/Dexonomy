@@ -15,7 +15,7 @@ from dexonomy.util.packed_dataset import (
     PackedInputError,
     PackedRecordRef,
 )
-from tools.exact_npy_pack import create_bundle_from_records
+from tools.production.exact_npy_pack import create_bundle_from_records
 
 
 class PackedSceneCursorTest(unittest.TestCase):

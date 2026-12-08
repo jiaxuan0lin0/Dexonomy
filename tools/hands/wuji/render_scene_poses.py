@@ -5,7 +5,7 @@ Rows are poses (``title=qpos.json`` pairs or grasp record ``.npy`` files),
 columns are fixed world-frame views (z up), so a demo pose and its optimised
 grasp can be compared directly.
 
-    MUJOCO_GL=egl python tools/wuji/render_scene_poses.py --scene <scene.npy> \
+    MUJOCO_GL=egl python tools/hands/wuji/render_scene_poses.py --scene <scene.npy> \
         --out cmp.png --pose "demo=demo.npy" --pose "optimised=grasp.npy"
 """
 

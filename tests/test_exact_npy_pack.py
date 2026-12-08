@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.exact_npy_pack import PackError, PackReader, create_bundle
+from tools.production.exact_npy_pack import PackError, PackReader, create_bundle
 
 
 class ExactNpyPackTest(unittest.TestCase):

@@ -55,7 +55,7 @@ export PYTHONNOUSERSITE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREA
 unset MASTER_ADDR MASTER_PORT WORLD_SIZE RANK LOCAL_RANK NCCL_DEBUG
 
 if [[ "$mode" == grasp ]]; then
-  "$python_bin" tools/stage_manifest.py --manifest "$manifest" --source-root "$source_root" \
+  "$python_bin" tools/manifest/stage_manifest.py --manifest "$manifest" --source-root "$source_root" \
     --dest-root "$shard_root/init_data" --resume
   command=("$dexrun_bin" op=grasp_admm hand=sharpa "save_dir=$shard_root" skip_done=true
     strict_worker_errors=true

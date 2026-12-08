@@ -19,8 +19,8 @@ from dexonomy.util.grasp_result_bundle import (
     process_input_bundle,
 )
 from dexonomy.util.template_catalog import TemplateCatalogReader
-from tools.exact_npy_dataset import DATASET_MANIFEST, build_dataset
-from tools.template_catalog import (
+from tools.production.exact_npy_dataset import DATASET_MANIFEST, build_dataset
+from tools.production.template_catalog import (
     publish_template_epoch,
     publish_template_epoch_from_eligible_manifest,
 )

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fingertip pad centres for pack_training_dataset.py, from the RL repo's pad annotation.
 
-    python tools/derive_fingertip_pads.py [out.json]
+    python tools/dataset/derive_fingertip_pads.py [out.json]
 
 Checks that the Dexonomy MJCF hand carries the same pad geometry as the RL
 repo's USD hand, then expresses each pad centre in the MJCF distal-phalanx

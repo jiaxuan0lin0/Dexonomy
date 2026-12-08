@@ -21,8 +21,8 @@
 #   # two GPUs, 64 CPUs:            --gres=gpu:2 --cpus-per-task=64
 #   # only some allocated GPUs:     append  --gpus 0,2
 #
-# All arguments go to tools/run_family.py.  Stages read Python, assets and code
-# from node-local copies (tools/run_node_local.sh).  A failed attempt is retried
+# All arguments go to tools/production/run_family.py.  Stages read Python, assets and code
+# from node-local copies (tools/production/run_node_local.sh).  A failed attempt is retried
 # up to DEXONOMY_ATTEMPTS times; committed epochs, packed init, and on the same
 # node also local init records and grasp/eval progress, are reused.
 set -euo pipefail
@@ -44,7 +44,7 @@ for ((attempt = 1; attempt <= attempts; attempt++)); do
   echo "[$(date '+%F %T')] attempt $attempt/$attempts on $(hostname -s):" \
     "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-unset} cpus=$(env -u OMP_NUM_THREADS nproc) args: $*"
   status=0
-  "$repo/tools/run_node_local.sh" "$env_root/bin/python" "$repo/tools/run_family.py" "$@" \
+  "$repo/tools/production/run_node_local.sh" "$env_root/bin/python" "$repo/tools/production/run_family.py" "$@" \
     || status=$?
   case $status in
     0) exit 0 ;;

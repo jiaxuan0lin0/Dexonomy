@@ -15,4 +15,4 @@
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 exec ~/miniconda3/envs/dexonomy-gpu/bin/python -I \
-  tools/campaign_watchdog.py --campaign "$1" "${@:2}"
+  tools/production/campaign_watchdog.py --campaign "$1" "${@:2}"

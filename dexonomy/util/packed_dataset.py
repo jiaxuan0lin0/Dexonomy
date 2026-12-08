@@ -1,6 +1,6 @@
 """Read-only runtime adapter for exact-byte Dexonomy bundle datasets.
 
-The writers and administrative CLI live in ``tools/exact_npy_*``.  This module
+The writers and administrative CLI live in ``tools/production/exact_npy_*``.  This module
 is deliberately package-local so installed ``dexrun`` workers do not depend on
 the repository's tools directory.  It validates the same on-disk format and
 owns a bounded process-local mmap reader cache.

@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from dexonomy.util.template_catalog import TemplateCatalogReader
-from tools import run_epoch_pipeline
+from tools.production import run_epoch_pipeline
 
 
 def _sha256(path: Path) -> str:
@@ -33,8 +33,8 @@ class EpochPipelineCatalogBootstrapTest(unittest.TestCase):
             "# CPU-only bootstrap fixture\n", encoding="utf-8"
         )
 
-        tools = self.repo / "tools"
-        tools.mkdir()
+        tools = self.repo / "tools" / "production"
+        tools.mkdir(parents=True)
         self.mps_wrapper = tools / "run_with_cuda_mps.sh"
         self.mps_wrapper.write_text("#!/bin/sh\nexec \"$@\"\n", encoding="utf-8")
         self.mps_wrapper.chmod(0o755)

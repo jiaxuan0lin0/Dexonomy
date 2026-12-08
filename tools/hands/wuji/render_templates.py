@@ -6,7 +6,7 @@ Each input ``.npy`` holds ``grasp_qpos`` (root pose + joints) and
 ``scene_path`` are drawn with their object.  One row per record, one column per
 view; contacts are red spheres with cyan normal arrows.
 
-    MUJOCO_GL=egl python tools/wuji/render_templates.py \
+    MUJOCO_GL=egl python tools/hands/wuji/render_templates.py \
         --hand-xml assets/hand/wuji/right.xml --out out.png assets/hand/wuji/init_tmpl/*.npy
 """
 

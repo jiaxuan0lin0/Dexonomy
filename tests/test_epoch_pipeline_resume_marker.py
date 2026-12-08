@@ -6,7 +6,7 @@ import threading
 import unittest
 from unittest import mock
 
-from tools import run_epoch_pipeline
+from tools.production import run_epoch_pipeline
 
 
 class EpochPipelineResumeMarkerTest(unittest.TestCase):
@@ -15,8 +15,8 @@ class EpochPipelineResumeMarkerTest(unittest.TestCase):
         self.repo = Path(self.temp_dir.name) / "repo"
         (self.repo / "dexonomy").mkdir(parents=True)
         (self.repo / "dexonomy" / "main.py").write_text("# fixture\n")
-        tools_dir = self.repo / "tools"
-        tools_dir.mkdir()
+        tools_dir = self.repo / "tools" / "production"
+        tools_dir.mkdir(parents=True)
         mps_wrapper = tools_dir / "run_with_cuda_mps.sh"
         mps_wrapper.write_text("#!/bin/sh\nexec \"$@\"\n")
         mps_wrapper.chmod(0o755)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One worker lane of a multi-family campaign: claim a family, run it to its epoch limit, repeat.
 
-    python tools/campaign_lane.py --campaign output/production/<campaign> --lane crane0
+    python tools/production/campaign_lane.py --campaign output/production/<campaign> --lane crane0
 
 ``<campaign>/campaign.json`` names the families (in priority order) and the run_family arguments
 shared by all of them.  Claims live in ``<campaign>/queue``:
@@ -30,7 +30,7 @@ import sys
 import time
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 PYTHON = "~/miniconda3/envs/dexonomy-gpu/bin/python"
 QUICK_FAILURE_SECONDS = 15 * 60
 stop_requested = False
@@ -130,7 +130,7 @@ def run_family(campaign: dict, family: dict, run_root: Path, gpus: list[int] | N
                lane_args: list[str] = ()) -> int:
     global child
     command = [
-        str(REPO / "tools/run_node_local.sh"), PYTHON, str(REPO / "tools/run_family.py"),
+        str(REPO / "tools/production/run_node_local.sh"), PYTHON, str(REPO / "tools/production/run_family.py"),
         "--run-root", str(run_root), "--family", str(family["ordinal"]),
         "--epoch-limit", str(campaign["epoch_limit"]), "--n-cfg", str(campaign["n_cfg"]),
         "--hand", campaign["hand"], "--object-set", campaign["object_set"],

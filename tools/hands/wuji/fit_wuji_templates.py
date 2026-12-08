@@ -408,7 +408,7 @@ def main() -> None:
         finger_src = ("a 70 mm wrap estimate" if spec["starts"][k_best].get("fingers") is not None
                       else f"Sharpa {spec['sharpa']} mapped joint by joint")
         lines = [
-            f"# Wuji {name}: fitted by tools/wuji/fit_wuji_templates.py on a {prim['kind']} ({size}).",
+            f"# Wuji {name}: fitted by tools/hands/wuji/fit_wuji_templates.py on a {prim['kind']} ({size}).",
             f"# Fingers started from {finger_src}, the thumb from a hand-picked",
             "# opposition pose; joint order follows right.xml.",
             "qpos: [" + ", ".join(f"{v:.4f}" for v in sol.x[:20]) + "]",

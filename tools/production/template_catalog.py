@@ -24,7 +24,7 @@ from dexonomy.util.template_catalog import (
     validate_logical_path,
 )
 try:
-    from tools.exact_npy_pack import (
+    from tools.production.exact_npy_pack import (
         PackError,
         create_bundle_from_records,
         create_bundle_from_raw_records,

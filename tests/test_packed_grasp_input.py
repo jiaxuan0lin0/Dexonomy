@@ -20,11 +20,11 @@ from dexonomy.util.packed_dataset import (
     logical_input_path,
     reset_packed_reader_cache,
 )
-from tools.exact_npy_dataset import (
+from tools.production.exact_npy_dataset import (
     build_dataset,
     create_bundle_shards,
 )
-from tools.exact_npy_pack import PackReader
+from tools.production.exact_npy_pack import PackReader
 
 
 class PackedGraspInputTest(unittest.TestCase):

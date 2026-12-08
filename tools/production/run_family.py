@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Run or resume one Sharpa template family on any set of GPUs.
 
-    python tools/run_family.py --run-root <family dir> --family 32 --epoch-limit 5
-    python tools/run_family.py ... --gpus 1,3          # only two of the visible GPUs
+    python tools/production/run_family.py --run-root <family dir> --family 32 --epoch-limit 5
+    python tools/production/run_family.py ... --gpus 1,3          # only two of the visible GPUs
 
 Every epoch is the same strict init -> grasp_admm -> eval barrier on the
-append-only template catalog as ``tools/run_epoch_pipeline.py``, whose packed
+append-only template catalog as ``tools/production/run_epoch_pipeline.py``, whose packed
 init, grasp-result, eval and catalog commits are reused unchanged.  What is
 different is execution:
 
@@ -23,7 +23,7 @@ different is execution:
   grasp/eval checkpoint their progress there.  Shared storage only receives
   packed bundles and small JSON commits.
 
-Run it inside ``tools/run_node_local.sh`` so that Python, assets and code are
+Run it inside ``tools/production/run_node_local.sh`` so that Python, assets and code are
 also read from local disk (see ``slurm/dexonomy_family.sbatch``).
 """
 
@@ -47,7 +47,7 @@ from pathlib import Path
 from typing import Sequence
 
 try:
-    from tools import run_epoch_pipeline as ep
+    from tools.production import run_epoch_pipeline as ep
 except ModuleNotFoundError as exc:
     if exc.name != "tools":
         raise
@@ -137,7 +137,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="node-local scratch base (default: $SLURM_TMPDIR or /tmp; must be a local disk)",
     )
     parser.add_argument("--keep-scratch", action="store_true", help="keep local files of finished epochs")
-    parser.add_argument("--repo", default=str(Path(__file__).resolve().parents[1]))
+    parser.add_argument("--repo", default=str(Path(__file__).resolve().parents[2]))
     parser.add_argument(
         "--hand",
         default=DEFAULT_HAND,

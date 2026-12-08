@@ -4,7 +4,7 @@
 Every Dexonomy stage reads thousands of small files: ~29k stat/open calls to
 import the conda environment, and per scene the scene config, object meshes,
 convex pieces, and 54 hand STL meshes.  Over NFS this is the dominant
-small-file load.  ``tools/run_node_local.sh`` copies these archives to the
+small-file load.  ``tools/production/run_node_local.sh`` copies these archives to the
 node once (one large sequential read per archive), unpacks them on local NVMe
 and bind-mounts them back over their original paths, so every path string the
 pipeline records or hashes stays identical.
@@ -26,7 +26,7 @@ import tempfile
 import time
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 DEFAULT_ENV = Path("~/miniconda3/envs/dexonomy-gpu")
 
 # Read-only trees under the repository that stages open per sample.  Paths are

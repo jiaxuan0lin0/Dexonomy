@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Per-object point clouds, table poses and USD assets for the RL training dataset.
 
-    python -B tools/export_training_assets.py --out output/datasets/sharpa_functional_grasp \
+    python -B tools/dataset/export_training_assets.py --out output/datasets/sharpa_functional_grasp \
         [--shards 0 | --objects NAME ...] [--workers 6]
 
 Needs numpy, scipy, trimesh and pxr (OpenUSD); run it after
@@ -44,7 +44,7 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import ConvexHull, HalfspaceIntersection, QhullError
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 OBJECTS = REPO / "assets/object/DGN_5k/processed_data"
 POINTS, DENSE = 2048, 30_000
 MAX_STABLE_POSES = 13
