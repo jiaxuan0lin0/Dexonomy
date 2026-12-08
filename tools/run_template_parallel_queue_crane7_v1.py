@@ -26,7 +26,7 @@ from tools import run_template_parallel_queue as queue
 
 
 EXPECTED_QUEUE_SHA256 = (
-    "9672d4c109f870bccaba64e7406820c7c0014571bcf7ac1276c3993474c4cfa7"
+    "e5995c3d32edfff1e26ac47b55d476f9c10cd7f6047452d2f162edfe06d63490"
 )
 _ORIGINAL_ALLOCATION_LANES = queue.allocation_lanes
 

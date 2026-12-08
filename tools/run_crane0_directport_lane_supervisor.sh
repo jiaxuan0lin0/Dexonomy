@@ -5,7 +5,7 @@ readonly LOGICAL_REPO=.
 readonly LOGICAL_ENV=~/miniconda3/envs/dexonomy-gpu
 readonly CAMPAIGN_ROOT=$LOGICAL_REPO/output/production/sharpa_dgn_full_e10_catalog_v3_onegpu
 readonly BOOTSTRAP_CAMPAIGN_ROOT=$LOGICAL_REPO/output/production/sharpa_dgn_full_e10_independent_r1
-readonly RETRY_SECONDS=60
+readonly MAX_ATTEMPTS=1
 
 usage() {
     cat <<'EOF'
@@ -13,7 +13,7 @@ Usage: run_crane0_directport_lane_supervisor.sh [--dry-run]
 
 Runs exactly family 16+SLURM_LOCALID through the authenticated SSHFS namespace
 launcher and the frozen logical v5 dispatcher.  A successful family exits;
-nonzero attempts retry after verified SSHFS cleanup and 60 seconds.
+a nonzero attempt cleans up SSHFS and fails closed without automatic relaunch.
 EOF
 }
 
@@ -127,7 +127,7 @@ if ((dry_run)); then
 fi
 
 attempt=0
-while true; do
+while ((attempt < MAX_ATTEMPTS)); do
     attempt=$((attempt + 1))
     require_lane_unmounted
     echo "family=$family attempt=$attempt starting authenticated namespace" >&2
@@ -141,6 +141,7 @@ while true; do
         echo "family=$family complete attempts=$attempt record=$completion_path" >&2
         exit 0
     fi
-    echo "family=$family attempt=$attempt exited=$return_code; retrying in ${RETRY_SECONDS}s" >&2
-    /bin/sleep "$RETRY_SECONDS"
+    echo "family=$family attempt=$attempt exited=$return_code; automatic relaunch disabled" >&2
+    exit "$return_code"
 done
+die "lane exhausted its bounded attempt budget"

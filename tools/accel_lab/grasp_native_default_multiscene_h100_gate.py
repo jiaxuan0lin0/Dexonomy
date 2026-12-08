@@ -115,7 +115,7 @@ EXPECTED_SOURCE_SHA256 = {
         "ecd5208b3c2d5c97f0787f9b1835b696cf261fc2d24d7a32594db10d6a0d2aba"
     ),
     "tools/run_with_cuda_mps_v4.sh": (
-        "2a87da49746821d46a119121130e0f089675949c04efdf16ff24b9ed698393b8"
+        "27ef945a5ce53a6411a486e2633100521829406b50aa8eb37de14231ef79c64e"
     ),
 }
 # Filled only after the two new companion files are complete.  Keeping these

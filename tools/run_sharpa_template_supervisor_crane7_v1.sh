@@ -15,16 +15,16 @@ readonly smoke="$repo/output/optimization/production_resume_validation/mps_spawn
 readonly campaign_root="$repo/output/production/sharpa_dgn_full_e10_catalog_v3_onegpu"
 readonly bootstrap_campaign="$repo/output/production/sharpa_dgn_full_e10_independent_r1"
 readonly snapshot_root="$repo/output/production/source_snapshots/dexonomy-v5-sharpa-218c129e486d6e08314dcb3c869ffb86bb40f20594d312d039f943c2cf8bcc2b"
-readonly retry_seconds=60
 
-readonly expected_auditor_sha=2ef9f0f85debceb572d0619f5b730caced118fb4d49b5762dede864345b0a4ba
-readonly expected_queue_adapter_sha=cd0a482531eb3ea9c388ccd8ac237465a909761c04173d7e6f24a9ac50b68cbf
-readonly expected_base_queue_sha=9672d4c109f870bccaba64e7406820c7c0014571bcf7ac1276c3993474c4cfa7
+readonly expected_auditor_sha=e2e71734e9aadcc0767e7cc6d4c6461be8e637dc79c43136a12e27049367e98b
+readonly expected_queue_adapter_sha=1f31715f69b2f24af3a61b9d8b656316fd092e3838ecd70d351baa4f935d5a3d
+readonly expected_base_queue_sha=e5995c3d32edfff1e26ac47b55d476f9c10cd7f6047452d2f162edfe06d63490
 readonly expected_dispatcher_sha=55064d7bdf8ce68231fe5930810ecc305169184ec8d6dce9767428fc022f3546
-readonly expected_family_shard_sha=b79261042e6e0fa97cb68074ddf306f2364ffe6d6aa414225ae7eae024f78b72
-readonly expected_mps_wrapper_sha=2a87da49746821d46a119121130e0f089675949c04efdf16ff24b9ed698393b8
+readonly expected_family_shard_sha=46f75bb3d143d282e3e4999ff17bfa563727cb62262b3a560ba7063ee92856a8
+readonly expected_mps_wrapper_sha=27ef945a5ce53a6411a486e2633100521829406b50aa8eb37de14231ef79c64e
 readonly expected_smoke_sha=ef26e62958f61e4b5712b11caf57ab76f0d18641f48ad1ef2f870b3af0db487d
 readonly expected_dexrun_sha=564f3f89d696a6142c3b22d78634419e886ab6bd2d57af668e46dc87f74ca759
+readonly expected_mps_limit=0=11520M
 
 export LC_ALL=C
 export LANG=C
@@ -38,6 +38,15 @@ export MKL_NUM_THREADS=1
 export OPENBLAS_NUM_THREADS=1
 export NUMEXPR_NUM_THREADS=1
 export CUDA_DEVICE_ORDER=PCI_BUS_ID
+case "${CUDA_MPS_PINNED_DEVICE_MEM_LIMIT:-}" in
+  ""|"$expected_mps_limit")
+    export CUDA_MPS_PINNED_DEVICE_MEM_LIMIT="$expected_mps_limit"
+    ;;
+  *)
+    echo "refusing unexpected CUDA_MPS_PINNED_DEVICE_MEM_LIMIT=${CUDA_MPS_PINNED_DEVICE_MEM_LIMIT}" >&2
+    exit 64
+    ;;
+esac
 export DEXONOMY_V5_AUDITOR_PATH="$auditor"
 export DEXONOMY_V5_AUDITOR_SHA256="$expected_auditor_sha"
 export DEXONOMY_V5_PROFILE=crane7
@@ -144,7 +153,7 @@ smoke_allocation_gpus() {
 
 run_queue() {
   "$python_bin" "$queue_adapter" \
-    --templates 26-30 \
+    --templates 18,20,26-30,32 \
     --slots 4 \
     --cpus-per-template 32 \
     --mem-per-template-mb 190000 \
@@ -157,20 +166,17 @@ run_queue() {
     --init-workers 28 \
     --eval-workers 28 \
     --processes-per-grasp-gpu 12 \
+    --epoch-limit 5 \
     --launch-preflight-auditor "$auditor" \
     --launch-preflight-auditor-sha256 "$expected_auditor_sha" \
     --launch-preflight-profile crane7 \
     --launch-preflight-snapshot-root "$snapshot_root" \
     --retry-seconds 60 \
+    --max-attempts 1 \
     "$@"
 }
 
-retain_allocation() {
-  echo "Templates 26-30 completed; retaining crane7 until manual scancel."
-  while true; do sleep 3600; done
-}
-
-cd "$repo" || retain_allocation
+cd "$repo" || exit 2
 
 case "${DEXONOMY_CRANE7_DRY_RUN:-0}" in
   1)
@@ -187,25 +193,21 @@ case "${DEXONOMY_CRANE7_DRY_RUN:-0}" in
     ;;
 esac
 
-echo "crane7 template supervisor started: job=${SLURM_JOB_ID:-unknown} templates=26-30 slots=4"
-echo "Allocation, retries, and post-completion hold have no wall-time limit."
-
-while true; do
-  if ! verify_static_inputs || ! verify_allocation || ! verify_gpus_idle; then
-    echo "crane7 preflight is not clean; retaining allocation and retrying in ${retry_seconds}s" >&2
-    sleep "$retry_seconds"
-    continue
-  fi
-  if ! smoke_allocation_gpus; then
-    echo "crane7 CUDA/MPS smoke failed; retaining allocation and retrying in ${retry_seconds}s" >&2
-    sleep "$retry_seconds"
-    continue
-  fi
-  run_queue
-  queue_status=$?
-  if [[ $queue_status -eq 0 ]] && verify_static_inputs; then
-    retain_allocation
-  fi
-  echo "crane7 template queue exited $queue_status; retaining allocation and retrying in ${retry_seconds}s" >&2
-  sleep "$retry_seconds"
-done
+echo "crane7 template supervisor started: job=${SLURM_JOB_ID:-unknown} templates=18,20,26-30,32 epoch-limit=5 slots=4 MPS-client-limit=$CUDA_MPS_PINNED_DEVICE_MEM_LIMIT"
+if ! verify_static_inputs || ! verify_allocation || ! verify_gpus_idle; then
+  echo "crane7 preflight is not clean; no lane was started" >&2
+  exit 2
+fi
+if ! smoke_allocation_gpus; then
+  echo "crane7 CUDA/MPS smoke failed; no lane was started" >&2
+  exit 2
+fi
+run_queue
+queue_status=$?
+if [[ $queue_status -eq 0 ]] && verify_static_inputs; then
+  echo "Templates 18,20,26-30,32 reached five epochs; returning to the persistent crane7 launcher."
+  exit 0
+fi
+echo "crane7 template queue exited $queue_status; returning to the persistent launcher" >&2
+[[ $queue_status -eq 0 ]] && queue_status=2
+exit "$queue_status"

@@ -34,13 +34,37 @@ export CUDA_MPS_LOG_DIRECTORY="$mps_root/log"
 mkdir -p "$CUDA_MPS_PIPE_DIRECTORY" "$CUDA_MPS_LOG_DIRECTORY"
 
 mps_started=0
+command_pid=
+
+process_group_exists() {
+  [[ -n "$command_pid" ]] && kill -0 -- "-$command_pid" 2>/dev/null
+}
+
+stop_command_group() {
+  local signal_name=$1 attempts=$2
+  process_group_exists || return 0
+  kill "-$signal_name" -- "-$command_pid" 2>/dev/null || true
+  while (( attempts > 0 )); do
+    process_group_exists || return 0
+    sleep 0.1
+    ((attempts -= 1))
+  done
+  return 1
+}
+
 cleanup() {
   status=$?
   trap - EXIT INT TERM
+  if ! stop_command_group TERM 100; then
+    stop_command_group KILL 100 || {
+      echo "CUDA MPS v4 client process group $command_pid survived SIGKILL" >&2
+      status=125
+    }
+  fi
   if [[ $mps_started -eq 1 ]]; then
     CUDA_VISIBLE_DEVICES="$mps_physical_visible_devices" \
       GPU_DEVICE_ORDINAL="$mps_physical_visible_devices" \
-      nvidia-cuda-mps-control <<<"quit" >/dev/null 2>&1 || true
+      nvidia-cuda-mps-control <<<"quit" >/dev/null 2>&1 || status=125
   fi
   echo "CUDA MPS v4 logs: $CUDA_MPS_LOG_DIRECTORY" >&2
   exit "$status"
@@ -59,5 +83,7 @@ export CUDA_VISIBLE_DEVICES=0
 export GPU_DEVICE_ORDINAL=0
 
 exec_status=0
-"$@" || exec_status=$?
+setsid "$@" &
+command_pid=$!
+wait "$command_pid" || exec_status=$?
 exit "$exec_status"

@@ -40,11 +40,14 @@ RECOVERY_PROTOCOL = v4.RECOVERY_PROTOCOL
 PRE_PACKED_RUNNER_SHA256 = (
     "be7ac8c0fe2835bbac6c990baaa8e409d2825317bd02e958f95c23ac048299d6"
 )
-CURRENT_PACKED_RUNNER_SHA256 = (
+INIT_LOCAL_PACKED_RUNNER_SHA256 = (
     "84717825669a2d1e78d64a333bf173d770dc3c15db43c028275b9e767353a7d7"
 )
+CURRENT_PACKED_RUNNER_SHA256 = (
+    "40d63552c75b80cb44208a225eea357c4c3101851fced9bb61e0d3adff7cdf10"
+)
 EXPECTED_MPS_WRAPPER_SHA256 = (
-    "2a87da49746821d46a119121130e0f089675949c04efdf16ff24b9ed698393b8"
+    "27ef945a5ce53a6411a486e2633100521829406b50aa8eb37de14231ef79c64e"
 )
 EXPECTED_DEXRUN_PATH = Path(
     "~/miniconda3/envs/dexonomy-gpu/bin/dexrun"
@@ -53,7 +56,7 @@ EXPECTED_DEXRUN_SHA256 = (
     "564f3f89d696a6142c3b22d78634419e886ab6bd2d57af668e46dc87f74ca759"
 )
 PACKED_STORAGE_PREDECESSOR_RUNNER_SHA256 = frozenset(
-    {PRE_PACKED_RUNNER_SHA256}
+    {PRE_PACKED_RUNNER_SHA256, INIT_LOCAL_PACKED_RUNNER_SHA256}
 )
 PACKED_STORAGE_REQUESTED_RUNNER_SHA256 = frozenset(
     {CURRENT_PACKED_RUNNER_SHA256}
@@ -78,13 +81,27 @@ def _storage_upgrade_manifest_compatible(
     existing: object,
     requested: dict[str, object],
 ) -> bool:
-    """Allow exactly ``be7ac8...`` -> ``847178...`` plus v4 equality gates."""
+    """Allow either audited storage predecessor to the local-stage runner."""
 
-    return bool(
-        _frozen_runner_sha256(existing) == PRE_PACKED_RUNNER_SHA256
-        and _frozen_runner_sha256(requested) == CURRENT_PACKED_RUNNER_SHA256
-        and _FROZEN_V4_STORAGE_COMPATIBILITY(existing, requested)
+    if (
+        _frozen_runner_sha256(existing)
+        not in PACKED_STORAGE_PREDECESSOR_RUNNER_SHA256
+        or _frozen_runner_sha256(requested) != CURRENT_PACKED_RUNNER_SHA256
+        or not isinstance(existing, dict)
+    ):
+        return False
+    # Reuse every v4 structural/scientific equality gate after normalizing
+    # only the predecessor identity that v4 itself pins to its first storage
+    # migration.  V5's checks above remain the sole authority for both audited
+    # predecessor hashes and the exact requested runner.
+    normalized_existing = dict(existing)
+    frozen = existing.get("frozen_runner")
+    if not isinstance(frozen, dict):
+        return False
+    normalized_existing["frozen_runner"] = dict(
+        frozen, sha256=PRE_PACKED_RUNNER_SHA256
     )
+    return _FROZEN_V4_STORAGE_COMPATIBILITY(normalized_existing, requested)
 
 
 def _install_v5_storage_compatibility() -> object:

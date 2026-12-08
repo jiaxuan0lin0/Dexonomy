@@ -22,18 +22,21 @@ class EpochPipelineFamilyV5Test(unittest.TestCase):
     def test_exact_old_to_current_runner_sha_edge_is_fixed(self):
         self.assertEqual(
             shard_v5.PACKED_STORAGE_PREDECESSOR_RUNNER_SHA256,
-            {"be7ac8c0fe2835bbac6c990baaa8e409d2825317bd02e958f95c23ac048299d6"},
+            {
+                "be7ac8c0fe2835bbac6c990baaa8e409d2825317bd02e958f95c23ac048299d6",
+                "84717825669a2d1e78d64a333bf173d770dc3c15db43c028275b9e767353a7d7",
+            },
         )
         self.assertEqual(
             shard_v5.PACKED_STORAGE_REQUESTED_RUNNER_SHA256,
-            {"84717825669a2d1e78d64a333bf173d770dc3c15db43c028275b9e767353a7d7"},
+            {"40d63552c75b80cb44208a225eea357c4c3101851fced9bb61e0d3adff7cdf10"},
         )
         actual = hashlib.sha256(Path(run_epoch_pipeline.__file__).read_bytes()).hexdigest()
         self.assertEqual(actual, shard_v5.CURRENT_PACKED_RUNNER_SHA256)
 
     def test_every_existing_v4_manifest_accepts_only_current_runner(self):
         manifests = sorted((self.campaign / "families").glob("*/.whole-family-shard.json"))
-        self.assertEqual(len(manifests), 26)
+        self.assertEqual(len(manifests), 33)
         for path in manifests:
             with self.subTest(path=path):
                 before = (path.stat().st_ino, path.read_bytes())

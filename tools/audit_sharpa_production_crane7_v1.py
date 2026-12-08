@@ -25,7 +25,7 @@ from tools import audit_sharpa_production_v5 as base
 
 
 EXPECTED_BASE_AUDITOR_SHA256 = (
-    "f673361224469ede95fefaaa7860984d49f33f3a95e962ea4e61f8185d22f742"
+    "788ad35e60873e155f47a83b98846e5122924c46bc7ebcdd0ebf768a94f46e6c"
 )
 CRANE7_ORDINALS = tuple(range(26, 33))
 EXPECTED_TEMPLATES = {

@@ -28,6 +28,13 @@ class RunningTemplate:
     process: subprocess.Popen[bytes]
 
 
+PROCESS_GROUP_TERM_SECONDS = 10.0
+PROCESS_GROUP_KILL_SECONDS = 10.0
+PROCESS_GROUP_POLL_SECONDS = 0.1
+GPU_IDLE_TIMEOUT_SECONDS = 30.0
+GPU_IDLE_POLL_SECONDS = 0.5
+
+
 def parse_template_ids(raw: str) -> tuple[int, ...]:
     selected: set[int] = set()
     for token in raw.split(","):
@@ -72,7 +79,17 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--init-workers", required=True, type=int)
     parser.add_argument("--eval-workers", required=True, type=int)
     parser.add_argument("--processes-per-grasp-gpu", required=True, type=int)
+    parser.add_argument("--epoch-limit", type=int, default=10)
     parser.add_argument("--retry-seconds", type=float, default=60.0)
+    parser.add_argument(
+        "--max-attempts",
+        type=int,
+        default=1,
+        help=(
+            "maximum launches per template in one queue invocation; the "
+            "production default fails closed after the first nonzero exit"
+        ),
+    )
     parser.add_argument("--launch-preflight-auditor")
     parser.add_argument("--launch-preflight-auditor-sha256")
     parser.add_argument("--launch-preflight-profile")
@@ -90,9 +107,13 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         )
     if args.retry_seconds < 0:
         parser.error("--retry-seconds cannot be negative")
+    if args.max_attempts < 1:
+        parser.error("--max-attempts must be positive")
     for name in ("init_workers", "eval_workers", "processes_per_grasp_gpu"):
         if getattr(args, name) < 1:
             parser.error(f"--{name.replace('_', '-')} must be positive")
+    if not 1 <= args.epoch_limit <= 10:
+        parser.error("--epoch-limit must be between 1 and 10")
     launch_preflight = (
         args.launch_preflight_auditor,
         args.launch_preflight_auditor_sha256,
@@ -137,6 +158,8 @@ def template_command(args: argparse.Namespace, template_id: int) -> list[str]:
         str(args.eval_workers),
         "--processes-per-grasp-gpu",
         str(args.processes_per_grasp_gpu),
+        "--epoch-limit",
+        str(args.epoch_limit),
     ]
 
 
@@ -180,24 +203,106 @@ def allocation_lanes(args: argparse.Namespace) -> tuple[tuple[str, tuple[int, ..
     return tuple(lanes)
 
 
+def _process_group_exists(process_group: int) -> bool:
+    try:
+        os.killpg(process_group, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def _wait_for_process_group_exit(
+    process_group: int,
+    timeout: float,
+    leader: subprocess.Popen[bytes] | subprocess.Popen[str] | None = None,
+) -> bool:
+    deadline = time.monotonic() + timeout
+    while True:
+        # Reap an exited process-group leader before probing the PGID.  A zombie
+        # leader still answers killpg(..., 0), which previously made shutdown
+        # wait through TERM/KILL timeouts even after every worker had exited.
+        if leader is not None:
+            leader.poll()
+        if not _process_group_exists(process_group):
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(PROCESS_GROUP_POLL_SECONDS)
+
+
+def clean_template_process_group(item: RunningTemplate) -> None:
+    """Reap every process in a completed lane before its GPU can be reused."""
+
+    process_group = item.process.pid
+    item.process.poll()
+    if not _process_group_exists(process_group):
+        return
+    try:
+        os.killpg(process_group, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+    if _wait_for_process_group_exit(
+        process_group, PROCESS_GROUP_TERM_SECONDS, item.process
+    ):
+        return
+    try:
+        os.killpg(process_group, signal.SIGKILL)
+    except ProcessLookupError:
+        return
+    if not _wait_for_process_group_exit(
+        process_group, PROCESS_GROUP_KILL_SECONDS, item.process
+    ):
+        raise RuntimeError(
+            f"template {item.template_id} process group {process_group} survived "
+            "SIGKILL; refusing to reuse its GPU lane"
+        )
+
+
+def _gpu_compute_processes(gpu_id: str) -> tuple[str, ...]:
+    result = subprocess.run(
+        [
+            "nvidia-smi",
+            "--id",
+            gpu_id,
+            "--query-compute-apps=pid,used_memory",
+            "--format=csv,noheader,nounits",
+        ],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"cannot inspect GPU lane {gpu_id}: "
+            + (result.stderr.strip() or f"nvidia-smi exit {result.returncode}")
+        )
+    return tuple(line.strip() for line in result.stdout.splitlines() if line.strip())
+
+
+def wait_for_gpu_lane_idle(gpu_id: str) -> None:
+    deadline = time.monotonic() + GPU_IDLE_TIMEOUT_SECONDS
+    while True:
+        processes = _gpu_compute_processes(gpu_id)
+        if not processes:
+            return
+        if time.monotonic() >= deadline:
+            raise RuntimeError(
+                f"GPU lane {gpu_id} still has compute processes after "
+                f"{GPU_IDLE_TIMEOUT_SECONDS:.0f}s: {', '.join(processes)}; "
+                "refusing to launch or reuse the lane"
+            )
+        time.sleep(GPU_IDLE_POLL_SECONDS)
+
+
 def terminate_all(running: dict[int, RunningTemplate]) -> None:
+    errors: list[str] = []
     for item in running.values():
-        if item.process.poll() is None:
-            try:
-                os.killpg(item.process.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-    deadline = time.monotonic() + 15.0
-    for item in running.values():
-        remaining = max(0.0, deadline - time.monotonic())
         try:
-            item.process.wait(timeout=remaining)
-        except subprocess.TimeoutExpired:
-            try:
-                os.killpg(item.process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            item.process.wait()
+            clean_template_process_group(item)
+        except RuntimeError as exc:
+            errors.append(str(exc))
+    if errors:
+        raise RuntimeError("; ".join(errors))
 
 
 def _sha256_regular(path: Path) -> str:
@@ -258,8 +363,10 @@ def run_queue(args: argparse.Namespace) -> int:
         raise RuntimeError(f"repository does not exist: {repo}")
     pending = list(args.templates)
     retry_at: dict[int, float] = {template_id: 0.0 for template_id in pending}
+    attempts: dict[int, int] = {template_id: 0 for template_id in pending}
     running: dict[int, RunningTemplate] = {}
     completed: set[int] = set()
+    failed: dict[int, int] = {}
     stopping = False
 
     def request_stop(_signum: int, _frame: object) -> None:
@@ -291,13 +398,16 @@ def run_queue(args: argparse.Namespace) -> int:
                 pending.remove(template_id)
                 command = template_command(args, template_id)
                 gpu_id, cpu_ids = lanes[slot]
+                wait_for_gpu_lane_idle(gpu_id)
                 child_env = os.environ.copy()
                 child_env["CUDA_VISIBLE_DEVICES"] = gpu_id
                 child_env["GPU_DEVICE_ORDINAL"] = gpu_id
                 child_env["SLURM_CPUS_PER_TASK"] = str(args.cpus_per_template)
+                attempts[template_id] += 1
                 print(
                     f"Template {template_id}: launching one-GPU pipeline; "
                     f"slot={slot} gpu={gpu_id} cpus={len(cpu_ids)} "
+                    f"attempt={attempts[template_id]}/{args.max_attempts} "
                     f"active={len(running) + 1}/{args.slots}",
                     flush=True,
                 )
@@ -317,6 +427,7 @@ def run_queue(args: argparse.Namespace) -> int:
                     continue
                 del running[pid]
                 made_progress = True
+                clean_template_process_group(item)
                 if status == 0:
                     completed.add(item.template_id)
                     print(
@@ -325,21 +436,44 @@ def run_queue(args: argparse.Namespace) -> int:
                         flush=True,
                     )
                 else:
-                    retry_at[item.template_id] = time.monotonic() + args.retry_seconds
-                    pending.append(item.template_id)
-                    pending.sort()
-                    print(
-                        f"Template {item.template_id}: step exited {status}; "
-                        f"preserved for retry in {args.retry_seconds:.0f}s",
-                        file=sys.stderr,
-                        flush=True,
-                    )
+                    if attempts[item.template_id] >= args.max_attempts:
+                        failed[item.template_id] = status
+                        print(
+                            f"Template {item.template_id}: step exited {status}; "
+                            "automatic retry limit reached, failing closed",
+                            file=sys.stderr,
+                            flush=True,
+                        )
+                    else:
+                        retry_at[item.template_id] = (
+                            time.monotonic() + args.retry_seconds
+                        )
+                        pending.append(item.template_id)
+                        pending.sort()
+                        print(
+                            f"Template {item.template_id}: step exited {status}; "
+                            f"preserved for bounded retry in "
+                            f"{args.retry_seconds:.0f}s",
+                            file=sys.stderr,
+                            flush=True,
+                        )
 
             if not made_progress:
                 time.sleep(1.0)
     finally:
         if running:
             terminate_all(running)
+    if failed:
+        print(
+            "Template queue failed closed: "
+            + ", ".join(
+                f"{template_id}=exit-{status}"
+                for template_id, status in sorted(failed.items())
+            ),
+            file=sys.stderr,
+            flush=True,
+        )
+        return 1
     return 0
 
 

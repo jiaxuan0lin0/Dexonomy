@@ -731,8 +731,10 @@ def run_queue(args: Any) -> int:
     node = _canonical_node()
     pending = list(args.templates)
     retry_at: dict[int, float] = {template_id: 0.0 for template_id in pending}
+    attempts: dict[int, int] = {template_id: 0 for template_id in pending}
     running: dict[int, v5_queue.RunningTemplate] = {}
     completed: set[int] = set()
+    failed: dict[int, int] = {}
     stopping = False
     wave = 0
 
@@ -767,6 +769,8 @@ def run_queue(args: Any) -> int:
                     job_id=job_id,
                     node=node,
                 )
+                for endpoint in endpoints:
+                    attempts[endpoint.item.template_id] += 1
                 _coordinate_wave(
                     endpoints=endpoints,
                     args=args,
@@ -791,21 +795,44 @@ def run_queue(args: Any) -> int:
                         flush=True,
                     )
                 else:
-                    retry_at[item.template_id] = time.monotonic() + args.retry_seconds
-                    pending.append(item.template_id)
-                    pending.sort()
-                    print(
-                        f"Template {item.template_id}: step exited {status}; "
-                        f"preserved for retry in {args.retry_seconds:.0f}s",
-                        file=sys.stderr,
-                        flush=True,
-                    )
+                    if attempts[item.template_id] >= args.max_attempts:
+                        failed[item.template_id] = status
+                        print(
+                            f"Template {item.template_id}: step exited {status}; "
+                            "automatic retry limit reached, failing closed",
+                            file=sys.stderr,
+                            flush=True,
+                        )
+                    else:
+                        retry_at[item.template_id] = (
+                            time.monotonic() + args.retry_seconds
+                        )
+                        pending.append(item.template_id)
+                        pending.sort()
+                        print(
+                            f"Template {item.template_id}: step exited {status}; "
+                            f"preserved for bounded retry in "
+                            f"{args.retry_seconds:.0f}s",
+                            file=sys.stderr,
+                            flush=True,
+                        )
 
             if not made_progress:
                 time.sleep(1.0)
     finally:
         if running:
             v5_queue.terminate_all(running)
+    if failed:
+        print(
+            "Attested template queue failed closed: "
+            + ", ".join(
+                f"{template_id}=exit-{status}"
+                for template_id, status in sorted(failed.items())
+            ),
+            file=sys.stderr,
+            flush=True,
+        )
+        return 1
     return 0
 
 

@@ -9,7 +9,6 @@
 #SBATCH --mem=257000M
 #SBATCH --exclusive
 #SBATCH --time=UNLIMITED
-#SBATCH --requeue
 #SBATCH --open-mode=append
 #SBATCH --chdir=.
 #SBATCH --output=output/slurm_logs/%x-%j.out
@@ -17,10 +16,10 @@
 
 set -euo pipefail
 readonly repo=.
-readonly common="$repo/tools/run_sharpa_template_supervisor_v5.sh"
+readonly supervisor="$repo/tools/run_sharpa_template_supervisor_crane2_oom_guard_v1.sh"
 readonly auditor="$repo/tools/audit_sharpa_production_v5.py"
-readonly expected_common_sha=177a1132a835f9cd3e0db7ab5c2c7792d14c175657919a15e213e26e4e4d3e2c
-readonly expected_auditor_sha=f673361224469ede95fefaaa7860984d49f33f3a95e962ea4e61f8185d22f742
+readonly expected_supervisor_sha=c020522ba6b35a9a7b92e8ed0c69c8770d02616ff5d269679df89457af6c3a7b
+readonly expected_auditor_sha=788ad35e60873e155f47a83b98846e5122924c46bc7ebcdd0ebf768a94f46e6c
 
 check_hash() {
   local path=$1 expected=$2 actual
@@ -31,7 +30,7 @@ check_hash() {
     return 1
   }
 }
-check_hash "$common" "$expected_common_sha"
+check_hash "$supervisor" "$expected_supervisor_sha"
 check_hash "$auditor" "$expected_auditor_sha"
 export DEXONOMY_V5_AUDITOR_SHA256="$expected_auditor_sha"
-exec bash "$common" crane2
+exec bash "$supervisor"

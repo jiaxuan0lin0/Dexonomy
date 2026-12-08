@@ -4,11 +4,10 @@
 #SBATCH --nodelist=crane6
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=60
+#SBATCH --cpus-per-task=64
 #SBATCH --gres=gpu:4
 #SBATCH --mem=535398M
 #SBATCH --time=UNLIMITED
-#SBATCH --requeue
 #SBATCH --open-mode=append
 #SBATCH --chdir=.
 #SBATCH --output=output/slurm_logs/%x-%j.out
@@ -16,10 +15,10 @@
 
 set -euo pipefail
 readonly repo=.
-readonly common="$repo/tools/run_sharpa_template_supervisor_v5.sh"
+readonly supervisor="$repo/tools/run_sharpa_template_supervisor_crane6_oom_guard_v1.sh"
 readonly auditor="$repo/tools/audit_sharpa_production_v5.py"
-readonly expected_common_sha=177a1132a835f9cd3e0db7ab5c2c7792d14c175657919a15e213e26e4e4d3e2c
-readonly expected_auditor_sha=f673361224469ede95fefaaa7860984d49f33f3a95e962ea4e61f8185d22f742
+readonly expected_supervisor_sha=bb5c1201581d89ee4e54651be4af4b8c7aafb728872b574db75c7b98993cfc94
+readonly expected_auditor_sha=788ad35e60873e155f47a83b98846e5122924c46bc7ebcdd0ebf768a94f46e6c
 
 check_hash() {
   local path=$1 expected=$2 actual
@@ -30,7 +29,10 @@ check_hash() {
     return 1
   }
 }
-check_hash "$common" "$expected_common_sha"
+check_hash "$supervisor" "$expected_supervisor_sha"
 check_hash "$auditor" "$expected_auditor_sha"
 export DEXONOMY_V5_AUDITOR_SHA256="$expected_auditor_sha"
-exec bash "$common" crane6
+# Keep four CPUs outside the four 15-CPU family lanes for the batch
+# supervisor and storage orchestration while reserving 64 CPUs from Slurm.
+exec srun --ntasks=1 --cpus-per-task=60 --gres=gpu:4 --mem=535398M \
+  bash "$supervisor"

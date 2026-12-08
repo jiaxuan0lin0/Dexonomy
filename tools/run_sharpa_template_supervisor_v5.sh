@@ -19,7 +19,6 @@ readonly smoke="$repo/output/optimization/production_resume_validation/mps_spawn
 readonly campaign_root="$repo/output/production/sharpa_dgn_full_e10_catalog_v3_onegpu"
 readonly bootstrap_campaign="$repo/output/production/sharpa_dgn_full_e10_independent_r1"
 readonly snapshot_root="$repo/output/production/source_snapshots/dexonomy-v5-sharpa-218c129e486d6e08314dcb3c869ffb86bb40f20594d312d039f943c2cf8bcc2b"
-readonly retry_seconds=300
 readonly auditor_sha=${DEXONOMY_V5_AUDITOR_SHA256:-}
 
 if [[ ! "$auditor_sha" =~ ^[0-9a-f]{64}$ ]]; then
@@ -43,7 +42,7 @@ case "$profile" in
   crane2)
     node=crane2
     gpu_pattern='Quadro RTX 8000'
-    templates=5-9,13-15
+    templates=7,9,13-15
     slots=4
     job_cpus=104
     cpus_per_template=26
@@ -53,24 +52,13 @@ case "$profile" in
     grasp_workers=16
     ;;
   crane5)
-    node=crane5
-    gpu_pattern=H100
-    templates=24-25
-    slots=2
-    job_cpus=64
-    cpus_per_template=32
-    mem_per_template_mb=250000
-    # These values are part of the existing family resume marker.  The two
-    # newly available CPUs remain supervisor/I/O headroom rather than changing
-    # the scientific execution topology mid-family.
-    init_workers=28
-    eval_workers=28
-    grasp_workers=24
+    echo "crane5 families 24-25 already have at least five completed epochs; no workload selected."
+    exit 0
     ;;
   crane6)
     node=crane6
     gpu_pattern=H100
-    templates=0-4,10-12
+    templates=4,10-12
     slots=4
     job_cpus=60
     cpus_per_template=15
@@ -197,17 +185,14 @@ run_queue() {
     --init-workers "$init_workers" \
     --eval-workers "$eval_workers" \
     --processes-per-grasp-gpu "$grasp_workers" \
+    --epoch-limit 5 \
     --launch-preflight-auditor "$auditor" \
     --launch-preflight-auditor-sha256 "$auditor_sha" \
     --launch-preflight-profile "$profile" \
     --launch-preflight-snapshot-root "$snapshot_root" \
     --retry-seconds 60 \
+    --max-attempts 1 \
     "$@"
-}
-
-retain_allocation() {
-  echo "Templates $templates completed; retaining $node until manual scancel."
-  while true; do sleep 3600; done
 }
 
 case "${DEXONOMY_V5_DRY_RUN:-0}" in
@@ -226,19 +211,18 @@ esac
 
 echo "v5 template supervisor: job=${SLURM_JOB_ID:-unknown} node=$node templates=$templates slots=$slots"
 echo "Source snapshot: $snapshot_root"
-while true; do
-  if ! verify_static_inputs || ! verify_allocation || ! smoke_allocation_gpus; then
-    echo "strict v5 preflight failed; no lane will start; retrying in ${retry_seconds}s" >&2
-    sleep "$retry_seconds"
-    continue
-  fi
-  set +e
-  run_queue
-  queue_status=$?
-  set -e
-  if [[ $queue_status -eq 0 ]] && verify_static_inputs; then
-    retain_allocation
-  fi
-  echo "template queue exited $queue_status; retrying after fresh preflight in ${retry_seconds}s" >&2
-  sleep "$retry_seconds"
-done
+if ! verify_static_inputs || ! verify_allocation || ! smoke_allocation_gpus; then
+  echo "strict v5 preflight failed; no lane was started" >&2
+  exit 2
+fi
+set +e
+run_queue
+queue_status=$?
+set -e
+if [[ $queue_status -eq 0 ]] && verify_static_inputs; then
+  echo "Templates $templates completed; releasing $node."
+  exit 0
+fi
+echo "template queue exited $queue_status; automatic relaunch is disabled" >&2
+(( queue_status == 0 )) && queue_status=2
+exit "$queue_status"

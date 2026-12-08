@@ -26,6 +26,7 @@ if str(REPO) not in sys.path:
 # whether that same module is trustworthy.
 epoch_runner: Any = None
 shard_v5: Any = None
+template_catalog: Any = None
 
 
 EXPECTED_RUNTIME_AGGREGATE = (
@@ -43,7 +44,8 @@ EXPECTED_SHARPA_CLOSURE_BYTES = 6_361_666
 EXPECTED_SHARPA_MESH_FILES = 54
 EXPECTED_TEMPLATE_FILES = 33
 OLD_RUNNER_SHA256 = "be7ac8c0fe2835bbac6c990baaa8e409d2825317bd02e958f95c23ac048299d6"
-CURRENT_RUNNER_SHA256 = "84717825669a2d1e78d64a333bf173d770dc3c15db43c028275b9e767353a7d7"
+INIT_LOCAL_RUNNER_SHA256 = "84717825669a2d1e78d64a333bf173d770dc3c15db43c028275b9e767353a7d7"
+CURRENT_RUNNER_SHA256 = "40d63552c75b80cb44208a225eea357c4c3101851fced9bb61e0d3adff7cdf10"
 DEXRUN_PATH = Path("~/miniconda3/envs/dexonomy-gpu/bin/dexrun")
 EXPECTED_DEXRUN_SHA256 = "564f3f89d696a6142c3b22d78634419e886ab6bd2d57af668e46dc87f74ca759"
 CAMPAIGN = REPO / "output/production/sharpa_dgn_full_e10_catalog_v3_onegpu"
@@ -79,16 +81,16 @@ PROFILES: dict[str, dict[str, Any]] = {
 }
 
 PINNED_FILES = {
-    "tools/run_sharpa_template_supervisor_v5.sh": "177a1132a835f9cd3e0db7ab5c2c7792d14c175657919a15e213e26e4e4d3e2c",
-    "tools/run_template_parallel_queue.py": "9672d4c109f870bccaba64e7406820c7c0014571bcf7ac1276c3993474c4cfa7",
+    "tools/run_sharpa_template_supervisor_v5.sh": "a3022fcd645138487931b78d86552ceea74b355e92c28e9eba1beb861a5e7504",
+    "tools/run_template_parallel_queue.py": "e5995c3d32edfff1e26ac47b55d476f9c10cd7f6047452d2f162edfe06d63490",
     "tools/run_epoch_pipeline_family_dispatch_v5.py": "55064d7bdf8ce68231fe5930810ecc305169184ec8d6dce9767428fc022f3546",
-    "tools/run_epoch_pipeline_family_shard_v5.py": "b79261042e6e0fa97cb68074ddf306f2364ffe6d6aa414225ae7eae024f78b72",
+    "tools/run_epoch_pipeline_family_shard_v5.py": "46f75bb3d143d282e3e4999ff17bfa563727cb62262b3a560ba7063ee92856a8",
     "tools/run_epoch_pipeline_family_dispatch_v4.py": "69e5f52b0591c49bd9e3b033e37b08890d9781e697a8254d89768ef20e12aaba",
     "tools/run_epoch_pipeline_family_shard_v4.py": "dae8d86d5a4f277dd63c923c6749ac6ba8f39a0fb1fe8a710ba92ed2dddc1beb",
     "tools/run_epoch_pipeline_family_dispatch.py": "8f14bc20a4c158684a4326a3cd1f56dc772a5d9c7831e41112334aa0f0fc18cc",
     "tools/run_epoch_pipeline_family_shard.py": "4509668656fc7847a813d9e01227d6df0e92079fb80f77dbc9d184b2123c1481",
     "tools/run_epoch_pipeline.py": CURRENT_RUNNER_SHA256,
-    "tools/run_with_cuda_mps_v4.sh": "2a87da49746821d46a119121130e0f089675949c04efdf16ff24b9ed698393b8",
+    "tools/run_with_cuda_mps_v4.sh": "27ef945a5ce53a6411a486e2633100521829406b50aa8eb37de14231ef79c64e",
     "tools/run_with_cuda_mps.sh": "36a9d9d4a0b613a0f87366ea8c2736c6cfbec1ed7f85f441b5f06d4f310e29cc",
     "tools/exact_npy_pack.py": "94a6b34b85806063b756e55faf4843440f4c8cd5b3782d24f707ee8cfd350654",
     "tools/exact_npy_dataset.py": "5e0aacc3caf33c9769eb6084b4f815967159f9fcac7801546563c33fb8a9512c",
@@ -112,11 +114,14 @@ def _sha256(path: Path) -> str:
 
 
 def _load_pinned_modules() -> None:
-    global epoch_runner, shard_v5
+    global epoch_runner, shard_v5, template_catalog
     epoch_runner = importlib.import_module("tools.run_epoch_pipeline")
     shard_v5 = importlib.import_module("tools.run_epoch_pipeline_family_shard_v5")
+    template_catalog = importlib.import_module("dexonomy.util.template_catalog")
     if shard_v5.PRE_PACKED_RUNNER_SHA256 != OLD_RUNNER_SHA256:
         raise AuditError("loaded v5 predecessor runner identity changed")
+    if shard_v5.INIT_LOCAL_PACKED_RUNNER_SHA256 != INIT_LOCAL_RUNNER_SHA256:
+        raise AuditError("loaded v5 init-local runner identity changed")
     if shard_v5.CURRENT_PACKED_RUNNER_SHA256 != CURRENT_RUNNER_SHA256:
         raise AuditError("loaded v5 current runner identity changed")
     if shard_v5.EXPECTED_DEXRUN_SHA256 != EXPECTED_DEXRUN_SHA256:
@@ -304,7 +309,7 @@ def _audit_checkpoints(run_root: Path, ordinal: int) -> list[int]:
         if saw_incomplete or completed != list(range(epoch)):
             raise AuditError(f"family {ordinal} has a non-contiguous completed epoch {epoch}")
         try:
-            catalog = epoch_runner._validate_catalog(
+            catalog = _audit_catalog_metadata(
                 epoch_runner._catalog_path(run_root, epoch), expected_epoch=epoch
             )
         except Exception as exc:
@@ -335,6 +340,70 @@ def _audit_checkpoints(run_root: Path, ordinal: int) -> list[int]:
     if ordinal in EXPECTED_COMPLETED_EPOCH_ZERO and 0 not in completed:
         raise AuditError(f"family {ordinal} lost its verified Epoch 0 boundary")
     return completed
+
+
+def _audit_catalog_metadata(path: Path, *, expected_epoch: int) -> dict[str, Any]:
+    """Validate the immutable catalog JSON chain without reopening payloads.
+
+    Launch admission needs to prove checkpoint/catalog identity, not re-read
+    every historical bundle index before every family process.  The normal
+    runtime still validates a bundle when it consumes that bundle.
+    """
+    requested = path.expanduser()
+    if requested.is_symlink() or not requested.is_file():
+        raise AuditError(f"catalog is absent or unsafe: {requested}")
+    current = requested.resolve()
+    if current.parent.name != "catalogs":
+        raise AuditError(f"catalog is outside a catalogs directory: {current}")
+    root = current.parent.parent.resolve()
+    backwards: list[tuple[Path, dict[str, Any]]] = []
+    visited: set[Path] = set()
+    while True:
+        if current in visited:
+            raise AuditError(f"catalog chain cycle: {current}")
+        visited.add(current)
+        value = template_catalog._validate_catalog_node(
+            template_catalog._read_catalog(current), current
+        )
+        epoch = int(value["epoch"])
+        expected_path = root / "catalogs" / f"epoch-{epoch:06d}.json"
+        if current != expected_path.resolve():
+            raise AuditError(f"catalog filename/epoch mismatch: {current}")
+        backwards.append((current, value))
+        if epoch == 0:
+            break
+        previous = root / str(value["previous_catalog"])
+        if previous.is_symlink() or not previous.is_file():
+            raise AuditError(f"previous catalog is absent or unsafe: {previous}")
+        current = previous.resolve()
+
+    nodes = tuple(reversed(backwards))
+    running_total = 0
+    next_global_id = 0
+    previous_value: dict[str, Any] | None = None
+    for position, (_node_path, value) in enumerate(nodes):
+        if value["epoch"] != position:
+            raise AuditError(f"catalog chain skips epoch {position}")
+        if previous_value is not None and (
+            value["previous_catalog_id"] != previous_value["catalog_id"]
+        ):
+            raise AuditError(f"catalog previous identity mismatch at epoch {position}")
+        running_total += int(value["delta_record_count"])
+        if value["total_record_count"] != running_total:
+            raise AuditError(f"catalog cumulative count mismatch at epoch {position}")
+        for entry in value["bundles"]:
+            if entry["first_global_id"] != next_global_id:
+                raise AuditError(f"catalog global ID gap at epoch {position}")
+            next_global_id = int(entry["last_global_id"]) + 1
+        previous_value = value
+    final = nodes[-1][1]
+    if final["epoch"] != expected_epoch or next_global_id != running_total:
+        raise AuditError("catalog final epoch or global ID total differs")
+    return {
+        "catalog_id": final["catalog_id"],
+        "sha256": _sha256(requested),
+        "total_record_count": final["total_record_count"],
+    }
 
 
 def _audit_family(ordinal: int) -> dict[str, Any]:
@@ -455,9 +524,12 @@ def audit(profile: str, snapshot_root: Path) -> dict[str, Any]:
         raise AuditError("bootstrap campaign root is absent or unsafe")
     _load_pinned_modules()
     families = [_audit_family(ordinal) for ordinal in range(26)]
-    absent = [ordinal for ordinal in range(26, 33) if _family_root_optional(ordinal)]
-    if absent:
-        raise AuditError(f"unassigned family roots unexpectedly exist: {absent}")
+    # Families 26--32 are now owned by the separately pinned crane7 profile.
+    # Resolve their optional roots here to retain the duplicate/symlink checks,
+    # but do not make another node's launch depend on rescanning their state.
+    crane7_roots = [
+        ordinal for ordinal in range(26, 33) if _family_root_optional(ordinal)
+    ]
     import_origin = _audit_snapshot_import(snapshot_root)
     return {
         "schema": "dexonomy-sharpa-production-v5-read-only-audit",
@@ -473,6 +545,7 @@ def audit(profile: str, snapshot_root: Path) -> dict[str, Any]:
         "template_aggregate": template_digest,
         "template_files": template_count,
         "families": families,
+        "crane7_family_roots": crane7_roots,
         "passed": True,
     }
 

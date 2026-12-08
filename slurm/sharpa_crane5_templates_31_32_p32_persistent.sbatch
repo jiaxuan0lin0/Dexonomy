@@ -51,11 +51,11 @@ esac
 }
 readonly job_cpus=$((slots * 32))
 
-readonly expected_auditor_sha=2ef9f0f85debceb572d0619f5b730caced118fb4d49b5762dede864345b0a4ba
-readonly expected_queue_sha=9672d4c109f870bccaba64e7406820c7c0014571bcf7ac1276c3993474c4cfa7
+readonly expected_auditor_sha=a4833a20dae0e3ec9fb89f417f601fb32e1d583a8827856880bd3178cbc7b604
+readonly expected_queue_sha=0405f66a4af12e91f97b57cc89eefe94373a35c277ac486e14dacf4ea924b03d
 readonly expected_dispatcher_sha=55064d7bdf8ce68231fe5930810ecc305169184ec8d6dce9767428fc022f3546
-readonly expected_family_shard_sha=b79261042e6e0fa97cb68074ddf306f2364ffe6d6aa414225ae7eae024f78b72
-readonly expected_mps_wrapper_sha=2a87da49746821d46a119121130e0f089675949c04efdf16ff24b9ed698393b8
+readonly expected_family_shard_sha=c837f0b3b6bd7377ff299db58d8e69286d85f51826e239fec73554ba0fa49ba4
+readonly expected_mps_wrapper_sha=27ef945a5ce53a6411a486e2633100521829406b50aa8eb37de14231ef79c64e
 readonly expected_smoke_sha=ef26e62958f61e4b5712b11caf57ab76f0d18641f48ad1ef2f870b3af0db487d
 readonly expected_dexrun_sha=564f3f89d696a6142c3b22d78634419e886ab6bd2d57af668e46dc87f74ca759
 
@@ -100,7 +100,7 @@ verify_static_inputs() {
 }
 
 verify_allocation() {
-  local affinity_count gpu_count visible unique_count
+  local affinity_count visible unique_count
   local -a gpu_ids=()
   [[ -n ${SLURM_JOB_ID:-} && $(hostname -s) == crane5 ]] || return 1
   [[ ${SLURM_CPUS_PER_TASK:-0} == "$job_cpus" ]] || return 1
@@ -111,9 +111,8 @@ verify_allocation() {
   [[ ${#gpu_ids[@]} == "$slots" ]] || return 1
   unique_count=$(printf '%s\n' "${gpu_ids[@]}" | sort -u | awk 'END {print NR}') || return 1
   [[ "$unique_count" == "$slots" ]] || return 1
-  gpu_count=$(nvidia-smi --query-gpu=name --format=csv,noheader | awk 'END {print NR}') || return 1
-  [[ "$gpu_count" == "$slots" ]] || return 1
-  nvidia-smi --query-gpu=name --format=csv,noheader | awk 'index($0, "H100") == 0 {exit 1}'
+  "$python_bin" -c \
+    "import torch; assert torch.cuda.is_available() and torch.cuda.device_count() == $slots; assert all('H100' in torch.cuda.get_device_name(i) for i in range($slots))"
 }
 
 smoke_allocation_gpus() {
