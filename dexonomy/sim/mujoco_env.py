@@ -789,6 +789,12 @@ class MuJoCo_OptEnv(MuJoCo_BaseEnv):
 @dataclass
 class MuJoCo_EvalCfg(SimCfg):
     timestep: float = 0.004
+    # Objaverse objects (up to ~840 convex pieces) give eval poses with 300-500 elliptic
+    # contacts; the dense nefc x nefc constraint matrices then overflow MuJoCo's automatic
+    # arena (requested 361760 > max 124824) and even a 32 MiB one (nefc 1970: ~31 MB).  1 GiB
+    # holds nefc ~11000; it is reserved lazily (process RSS unchanged, measured) and changes
+    # capacity only, never the result.
+    arena_memory_bytes: int | None = 1024 * 1024 * 1024
     hand_mocap_solimp: list[float] = field(
         default_factory=lambda: [0.9, 0.95, 0.001, 0.5, 2]
     )

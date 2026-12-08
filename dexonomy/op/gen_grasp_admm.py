@@ -33,6 +33,7 @@ from dexonomy.qp.qp_single import (
 )
 from dexonomy.util.np_util import np_array32
 from dexonomy.util.file_util import load_scene_cfg, safe_wrapper
+from dexonomy.util.path_log import PathLogSpool, sigterm_as_exit
 from dexonomy.util.packed_dataset import (
     PackedDatasetManifest,
     PackedRecordRef,
@@ -2202,6 +2203,13 @@ def _batch2_grasp(params: tuple[tuple, tuple]) -> list[str]:
     start = time.perf_counter()
     try:
         return _batch2_grasp_impl(params)
+    except mujoco.FatalError as exc:
+        # One input of the pair exceeded MuJoCo's arena (e.g. an init pose with ~24k contacts on
+        # an object with hundreds of convex pieces).  Redo both inputs on the scalar path, which
+        # the B=2 path reproduces exactly, from freshly loaded records (the failed attempt may
+        # have modified the preloaded ones); the one that fails again counts as a failed grasp.
+        logging.warning(f"B=2 pair hit a MuJoCo fatal error ({exc}); rerunning both inputs one by one")
+        return [_single_grasp_capacity_safe(tuple(param[:3])) for param in params]
     finally:
         elapsed = time.perf_counter() - start + preloaded_seconds
         runtime = mesh_query_runtime()
@@ -2229,12 +2237,27 @@ def _single_grasp_impl(param):
         _ACTIVE_MUJOCO_CACHE_KEY = None
 
 
+def _single_grasp_capacity_safe(param):
+    """``_single_grasp_impl``, except that a MuJoCo fatal error (arena overflow) fails only this
+    input: it is returned as consumed, without a grasp output, instead of aborting the stage."""
+    try:
+        return _single_grasp_impl(param)
+    except mujoco.FatalError as exc:
+        cfg = param[1]
+        if isinstance(cfg, dict):
+            cfg = OmegaConf.create(cfg)
+        input_path = _grasp_input_path(param[0], cfg)
+        logging.warning(f"{input_path}: MuJoCo fatal error, counted as a failed grasp: {exc}")
+        mesh_query_runtime().increment("mujoco_fatal_failure_count")
+        return input_path
+
+
 @safe_wrapper
 def _single_grasp(param):
     preloaded_seconds = _preloaded_input_seconds(param)
     start = time.perf_counter()
     try:
-        return _single_grasp_impl(param)
+        return _single_grasp_capacity_safe(param)
     finally:
         elapsed = time.perf_counter() - start + preloaded_seconds
         runtime = mesh_query_runtime()
@@ -3250,26 +3273,16 @@ def _operate_scene_local_grasp(
         test_target_tasks_per_worker=test_split_target,
     )
 
-    descriptor, spool_name = tempfile.mkstemp(
-        prefix=f".{log_path.name}.pending-", suffix=".txt", dir=log_path.parent
+    # Every returned path has its output fully written, so the spool may be
+    # published periodically; an interrupted stage then resumes with skip_done
+    # instead of recomputing all finished scenes.
+    spool = PathLogSpool(
+        log_path,
+        keep_existing=bool(cfg.skip_done),
+        checkpoint_seconds=float(cfg.get("path_log_checkpoint_seconds", 300)),
     )
-    os.close(descriptor)
-    spool_path = Path(spool_name)
-    result_count = 0
     try:
-        with spool_path.open(
-            "w", encoding="utf-8", errors="surrogateescape"
-        ) as spool:
-            if cfg.skip_done and log_path.is_file():
-                with log_path.open(
-                    "r", encoding="utf-8", errors="surrogateescape"
-                ) as current_log:
-                    shutil.copyfileobj(current_log, spool, length=1024 * 1024)
-
-            def write_result(path: str) -> None:
-                spool.write(path)
-                spool.write("\n")
-
+        with sigterm_as_exit():
             result_count = _run_scene_local_gpu_pools(
                 assignment_windows,
                 gpu_ids,
@@ -3277,26 +3290,21 @@ def _operate_scene_local_grasp(
                 stall_timeout_seconds=getattr(
                     cfg.op.grasp, "worker_stall_timeout_seconds", 1800
                 ),
-                result_sink=write_result,
+                result_sink=spool.add,
             )
-            spool.flush()
-            os.fsync(spool.fileno())
-
-        if result_count:
-            os.replace(spool_path, log_path)
-        else:
-            spool_path.unlink()
+        spool.commit()
         logging.info(
             "Finish scene-local grasp generation: %d pending inputs, %d results",
             counters["pending"],
             result_count,
         )
         return result_count
+    except BaseException:
+        spool.abort()
+        raise
     finally:
         if logged_index is not None:
             logged_index.close()
-        if spool_path.exists():
-            spool_path.unlink()
 
 
 def operate_grasp_admm(cfg: dict):

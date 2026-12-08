@@ -46,6 +46,11 @@ class MuJoCoArenaCapacityTest(unittest.TestCase):
         self.assertEqual(int(env._spec.memory), expected)
         self.assertEqual(int(env._model.narena), expected)
 
+    def test_evaluation_default_is_exactly_1_gib(self) -> None:
+        from dexonomy.sim.mujoco_env import MuJoCo_EvalCfg
+
+        self.assertEqual(MuJoCo_EvalCfg().arena_memory_bytes, 1024 * 1024 * 1024)
+
     def test_custom_value_is_visible_before_add_hand_and_compile(self) -> None:
         expected = 24 * 1024 * 1024
         env = _ConstructionProbeEnv(

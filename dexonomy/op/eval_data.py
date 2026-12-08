@@ -2,16 +2,64 @@ import os
 import multiprocessing
 import logging
 import glob
+import mujoco
 import numpy as np
 from hydra.utils import to_absolute_path
 
 from dexonomy.sim import MuJoCo_EvalEnv, HandCfg, MuJoCo_EvalCfg
 from dexonomy.util.file_util import load_scene_cfg, load_json, safe_wrapper
+from dexonomy.util.path_log import PathLogSpool, sigterm_as_exit
 from dexonomy.util.traj_util import get_planner
+
+
+def _run_unordered(func, params, workers: int, window_per_worker: int = 4):
+    """Yield ``func(p)`` for every ``p`` in completion order, on ``workers`` processes.
+
+    Like ``multiprocessing.Pool.imap_unordered`` (same fork context, one task per call), except
+    that a worker dying outright (e.g. a MuJoCo fatal error that exits the process) raises
+    ``BrokenProcessPool`` instead of leaving the stage waiting forever for the lost task.  At
+    most ``workers * window_per_worker`` tasks are queued at a time.
+    """
+    from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+    from itertools import islice
+
+    params = iter(params)
+    executor = ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context())
+    try:
+        pending = {executor.submit(func, p) for p in islice(params, workers * window_per_worker)}
+        while pending:
+            done, pending = wait(pending, return_when=FIRST_COMPLETED)
+            for future in done:
+                yield future.result()
+                nxt = next(params, None)
+                if nxt is not None:
+                    pending.add(executor.submit(func, nxt))
+    except BaseException:
+        # Kill the workers before shutting down: with live workers the executor's exit
+        # handler joins them, and the stage process never exits (seen 2026-11-09).
+        processes = list((getattr(executor, "_processes", None) or {}).values())
+        for process in processes:
+            if process.is_alive():
+                process.kill()
+        for process in processes:
+            process.join(timeout=30)
+        executor.shutdown(wait=True, cancel_futures=True)
+        raise
+    executor.shutdown(wait=True)
 
 
 @safe_wrapper
 def _single_eval(param):
+    try:
+        return _single_eval_body(param)
+    except mujoco.FatalError as exc:
+        # A pose whose constraints exceed MuJoCo's arena cannot be simulated; count it as
+        # a failed evaluation (no success link) instead of aborting the whole stage.
+        logging.warning(f"{param[0]}: MuJoCo fatal error, evaluated as failure: {exc}")
+        return param[0]
+
+
+def _single_eval_body(param):
     input_path, cfg = param[0], param[1]
     data_dir = cfg.traj_dir if not cfg.skip_traj else cfg.grasp_dir
     op_cfg, hand_cfg = cfg.op, cfg.hand
@@ -172,19 +220,28 @@ def operate_eval(cfg):
         return
 
     param_lst = zip(input_path_lst, [cfg] * len(input_path_lst))
-    if cfg.n_worker == 1 or cfg.debug_view:
-        results = [_single_eval(ip) for ip in param_lst]
-    else:
-        with multiprocessing.Pool(processes=3 * cfg.n_worker) as pool:
-            jobs = pool.imap_unordered(_single_eval, param_lst)
-            results = list(jobs)
-
     # Direct/debug execution has the same completion-log contract as the
     # multiprocessing branch; the epoch runner uses this log for its drain
-    # barrier and resumability checks.
-    write_mode = "a" if cfg.skip_done else "w"
-    with open(cfg.log_path, write_mode) as f:
-        f.write("\n".join(results) + "\n")
+    # barrier and resumability checks.  A returned path has already created its
+    # success/template links, so finished work is checkpointed periodically and
+    # kept when the stage is interrupted.
+    spool = PathLogSpool(
+        cfg.log_path,
+        keep_existing=bool(cfg.skip_done),
+        checkpoint_seconds=float(cfg.get("path_log_checkpoint_seconds", 300)),
+    )
+    try:
+        with sigterm_as_exit():
+            if cfg.n_worker == 1 or cfg.debug_view:
+                for ip in param_lst:
+                    spool.add(_single_eval(ip))
+            else:
+                for result in _run_unordered(_single_eval, param_lst, 3 * cfg.n_worker):
+                    spool.add(result)
+        spool.commit()
+    except BaseException:
+        spool.abort()
+        raise
 
     logging.info(f"Finish evaluation")
 
