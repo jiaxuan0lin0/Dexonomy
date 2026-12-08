@@ -164,6 +164,70 @@ python dexonomy/visualize_obj.py output/sharpa_demo_sharpa/vis_3d/grasp
 
 `dexrun` executes one operation at a time. `dexsyn_admm` is the full pipeline entry point that continuously connects initialization, GraspADMM, and evaluation; it is useful for a small number of templates. Large production runs use the manifest workflow below and do not rely on processes waiting on one another's logs.
 
+## Template-family production
+
+A production campaign runs every Sharpa template family through the
+append-only template catalog: each epoch initializes from the catalog of all
+earlier epochs, refines with GraspADMM, evaluates, and publishes the eligible
+successes as the next catalog delta. `tools/run_family.py` runs or resumes one
+family on one node with whatever GPUs and CPUs the job was given.
+
+### One-time node cache
+
+Stages read Python, assets, and code from node-local copies. Build the archives
+on the storage node (where `/data` is a local disk), and rebuild them whenever
+the conda environment or `assets/` change:
+
+```bash
+python3 tools/build_node_cache.py   # writes output/node_cache/{env,assets}-*.tar.zst
+```
+
+### Run or resume a family
+
+```bash
+sbatch --nodelist=crane7 --gres=gpu:4 --cpus-per-task=128 --mem=0 --exclusive \
+  slurm/dexonomy_family.sbatch \
+  --run-root output/production/sharpa_dgn_full_e10_catalog_v3_onegpu/families/32_33_Inferior_Pincer \
+  --family 32 --epoch-limit 5
+```
+
+Family IDs are zero-based numeric prefixes (`0` is `1_Large_Diameter`, `32` is
+`33_Inferior_Pincer`). A new run root additionally needs `--n-cfg` (`0` = all
+scene configurations). Useful options:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--gpus` | `all` | Indices into the visible GPUs, for example `0,2`. The count may change between resumes. |
+| `--grasp-procs-per-gpu` | `(CPUs − 8) / GPUs`, at most 32 | GraspADMM workers per GPU (CUDA MPS clients). |
+| `--eval-workers` | `CPUs / 3` | Eval `n_worker`; the evaluator runs three processes per worker. |
+| `--init-procs-per-gpu` | `2` | Batch-interleaved init shards per GPU. |
+| `--plan-only` | off | Validate the run and print the plan without starting anything. |
+
+`tools/campaign_status.py <campaign> --target 5` lists completed epochs of all
+families by reading only their checkpoint files.
+
+### What the runner guarantees
+
+- **Same science, any GPU set.** `.epoch-pipeline.json` is checked strictly
+  (templates, `n_cfg`, ADMM profile, seed, catalog chain); only the recorded
+  execution plan may differ. Init is split into batch-interleaved shards
+  (`op.object.batch_shard_index/count`); every batch keeps its scene members,
+  sample key, and seeds, so the records are byte-identical to one unsharded
+  process (verified on 800 records with the epoch-1 catalog).
+- **Full node use.** Init runs on every selected GPU; all GPU stages share one
+  CUDA MPS daemon; grasp and eval process counts follow the CPU allocation.
+- **Few files on NFS.** `tools/run_node_local.sh` unpacks the conda environment
+  and the read-only assets on local NVMe (cached per node by content hash),
+  snapshots `dexonomy/` and `tools/` for the job, and bind-mounts them back at
+  their original paths with `bwrap`, so recorded paths and path-derived seeds
+  do not change. Warp/CUDA/matplotlib caches also stay local. Init records,
+  grasp outputs, eval links, and path logs live on node-local scratch; shared
+  storage receives only packed bundles and small JSON commits.
+- **Resumable stages.** Scratch is keyed by run root, not job ID, and
+  `grasp_admm`/`eval` publish their path logs every five minutes
+  (`path_log_checkpoint_seconds`) and on SIGTERM. A restarted job on the same
+  node continues the interrupted stage instead of recomputing it.
+
 ## Multi-GPU production
 
 Resource allocation is separate from Dexonomy execution, but manifest sharding and generation form one continuous compute-node workflow. `tools/run_multi_gpu_production.sh` performs the following steps inside an existing Slurm allocation:
