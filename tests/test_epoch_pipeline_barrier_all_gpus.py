@@ -95,6 +95,9 @@ class EpochPipelineBarrierAllGpusTest(unittest.TestCase):
                 return
 
             if operation == "op=grasp_admm":
+                stage_root = Path(self._override(command, "save_dir="))
+                self.assertNotEqual(stage_root, epoch_root)
+                stage_root.resolve().relative_to(self.scratch_base.resolve())
                 gpus = self._override(command, "op.grasp.gpus=")
                 packed_manifest = Path(
                     self._override(command, "op.grasp.packed_input_manifest=")
@@ -108,7 +111,7 @@ class EpochPipelineBarrierAllGpusTest(unittest.TestCase):
                     self.assertFalse((epoch_root / "init_data").exists())
                 with lock:
                     events.append(("grasp", gpus))
-                path_log = epoch_root / "log" / "grasp_admm_0" / "path_log.txt"
+                path_log = stage_root / "log" / "grasp_admm_0" / "path_log.txt"
                 path_log.parent.mkdir(parents=True, exist_ok=True)
                 logical_paths = [
                     logical_path
@@ -116,14 +119,15 @@ class EpochPipelineBarrierAllGpusTest(unittest.TestCase):
                         packed_manifest
                     ).iter_raw()
                 ]
-                logical_root = epoch_root / "init_data"
+                logical_root = stage_root / "init_data"
                 path_log.write_text(
                     "".join(
                         f"{(logical_root / logical_path).resolve()}\n"
                         for logical_path in logical_paths
                     )
                 )
-                wave = epoch_root / "grasp_data" / "wave_000000"
+                wave = Path(self._override(command, "grasp_dir="))
+                wave.resolve().relative_to(self.scratch_base.resolve())
                 relative = Path(logical_paths[0])
                 output = wave / relative
                 output.parent.mkdir(parents=True, exist_ok=True)
@@ -133,16 +137,25 @@ class EpochPipelineBarrierAllGpusTest(unittest.TestCase):
                 return
 
             if operation == "op=eval":
-                wave = epoch_root / "grasp_data" / "wave_000000"
-                self.assertTrue((wave / ".grasp-complete.json").is_file())
+                stage_root = Path(self._override(command, "save_dir="))
+                stage_root.resolve().relative_to(self.scratch_base.resolve())
+                wave = Path(self._override(command, "grasp_dir="))
+                self.assertTrue(
+                    (
+                        epoch_root
+                        / "grasp_data"
+                        / "wave_000000"
+                        / ".grasp-complete.json"
+                    ).is_file()
+                )
                 with lock:
                     events.append(("eval",))
-                path_log = epoch_root / "log" / "eval_0" / "path_log.txt"
+                path_log = stage_root / "log" / "eval_0" / "path_log.txt"
                 path_log.parent.mkdir(parents=True, exist_ok=True)
                 grasp_paths = sorted(wave.rglob("*.npy"))
                 path_log.write_text("".join(f"{path.resolve()}\n" for path in grasp_paths))
-                staged = epoch_root / "staged_new_tmpl" / "waves" / wave.name
-                success = epoch_root / "succ_grasp" / wave.name
+                staged = Path(self._override(command, "new_tmpl_dir="))
+                success = Path(self._override(command, "succ_grasp_dir="))
                 relative = grasp_paths[0].relative_to(wave)
                 staged_output = staged / relative
                 success_output = success / relative
@@ -175,7 +188,7 @@ class EpochPipelineBarrierAllGpusTest(unittest.TestCase):
             "_run_stage",
             side_effect=self._successful_stage_fake(epoch_root, events),
         ):
-            run_epoch_pipeline._run_barrier_epoch(
+            storage = run_epoch_pipeline._run_barrier_epoch(
                 args=args,
                 dexrun="/bin/true",
                 repo=repo,
@@ -198,15 +211,25 @@ class EpochPipelineBarrierAllGpusTest(unittest.TestCase):
         self.assertEqual(eval_index, 34)
         self.assertEqual(events[grasp_index][1], "[0,1,2,3,4,5]")
         self.assertEqual(list(self.scratch_base.rglob("epoch-*")), [])
-
-        # Snapshot publication is a separate post-eval barrier in main().
-        manifest = run_epoch_pipeline._publish_epoch_snapshot(run_root, 0)
-        self.assertEqual(manifest["through_epoch"], 0)
-        self.assertIn("template_00/scene_000/sample.npy", manifest["entries"])
+        self.assertEqual(storage["counts"]["grasp"], 1)
+        self.assertEqual(storage["counts"]["success"], 1)
         self.assertEqual(
-            run_epoch_pipeline._active_snapshot(run_root),
-            run_epoch_pipeline._snapshot_path(run_root, 0).resolve(),
+            list((epoch_root / "grasp_data").rglob("*.npy")), []
         )
+        self.assertEqual(list((epoch_root / "succ_grasp").rglob("*.npy")), [])
+        self.assertEqual(
+            list((epoch_root / "staged_new_tmpl").rglob("*.npy")), []
+        )
+
+        # Catalog publication consumes the compact eligible manifest rather
+        # than a persistent staged symlink forest.
+        catalog = run_epoch_pipeline._publish_epoch_catalog(
+            run_root,
+            0,
+            eligible_manifest=epoch_root
+            / run_epoch_pipeline.ELIGIBLE_MANIFEST_NAME,
+        )
+        self.assertEqual(catalog["delta_record_count"], 1)
         self.assertEqual(
             run_epoch_pipeline._template_hashes(template_dir),
             hashes,
@@ -406,9 +429,10 @@ class EpochPipelineBarrierAllGpusTest(unittest.TestCase):
                 run_root=run_root,
                 epoch_id=0,
                 template_names=names,
-                # A complete dataset commit must not require Slurm scratch
-                # metadata or a surviving physical source.
-                environment={},
+                # The durable init commit survives scratch loss; the next
+                # active grasp/eval stage receives a fresh allocation-local
+                # tree.
+                environment=dict(self.environment, SLURM_JOB_ID="900003"),
                 template_dir=template_dir,
                 expected_template_hashes=hashes,
             )
@@ -473,7 +497,7 @@ class EpochPipelineBarrierAllGpusTest(unittest.TestCase):
                 template_dir=template_dir,
                 expected_template_hashes=hashes,
             )
-        self.assertEqual([event[0] for event in resumed_events], ["grasp", "eval"])
+        self.assertEqual([event[0] for event in resumed_events], [])
         self.assertEqual(list(self.scratch_base.rglob("epoch-*")), [])
 
     def test_complete_legacy_tree_is_packed_read_only_without_scratch(self):
@@ -517,7 +541,7 @@ class EpochPipelineBarrierAllGpusTest(unittest.TestCase):
                 run_root=run_root,
                 epoch_id=0,
                 template_names=names,
-                environment={},
+                environment=self.environment,
                 template_dir=template_dir,
                 expected_template_hashes=hashes,
             )
@@ -715,6 +739,9 @@ class EpochPipelineBarrierAllGpusTest(unittest.TestCase):
         self.assertFalse(
             (epoch_root / "grasp_data" / "wave_000000" / ".grasp-complete.json").exists()
         )
+        scratch_epochs = list(self.scratch_base.rglob("epoch-*"))
+        self.assertEqual(len(scratch_epochs), 1)
+        shutil.rmtree(scratch_epochs[0])
 
         resumed_events = []
         with mock.patch.object(
@@ -729,7 +756,7 @@ class EpochPipelineBarrierAllGpusTest(unittest.TestCase):
                 run_root=run_root,
                 epoch_id=0,
                 template_names=names,
-                environment=self.environment,
+                environment=dict(self.environment, SLURM_JOB_ID="900004"),
                 template_dir=template_dir,
                 expected_template_hashes=hashes,
             )

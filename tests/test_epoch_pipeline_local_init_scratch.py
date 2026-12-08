@@ -2,6 +2,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -205,6 +206,39 @@ class EpochPipelineLocalInitScratchTest(unittest.TestCase):
             )
         )
         self.assertEqual(sentinel.read_bytes(), b"keep")
+
+    def test_capacity_guard_rejects_low_bytes_or_inodes(self):
+        enough = SimpleNamespace(
+            f_bavail=run_epoch_pipeline.LOCAL_SCRATCH_MIN_FREE_BYTES // 4096,
+            f_frsize=4096,
+            f_favail=run_epoch_pipeline.LOCAL_SCRATCH_MIN_FREE_INODES,
+        )
+        with mock.patch.object(os, "statvfs", return_value=enough):
+            run_epoch_pipeline._assert_local_scratch_headroom(
+                self.scratch_base, stage="test"
+            )
+
+        low_bytes = SimpleNamespace(
+            f_bavail=enough.f_bavail - 1,
+            f_frsize=4096,
+            f_favail=enough.f_favail,
+        )
+        with mock.patch.object(os, "statvfs", return_value=low_bytes):
+            with self.assertRaisesRegex(run_epoch_pipeline.PipelineError, "GiB free"):
+                run_epoch_pipeline._assert_local_scratch_headroom(
+                    self.scratch_base, stage="grasp"
+                )
+
+        low_inodes = SimpleNamespace(
+            f_bavail=enough.f_bavail,
+            f_frsize=4096,
+            f_favail=enough.f_favail - 1,
+        )
+        with mock.patch.object(os, "statvfs", return_value=low_inodes):
+            with self.assertRaisesRegex(run_epoch_pipeline.PipelineError, "free inodes"):
+                run_epoch_pipeline._assert_local_scratch_headroom(
+                    self.scratch_base, stage="eval"
+                )
 
     def test_epoch_and_admm_contract_is_unchanged(self):
         self.assertEqual(run_epoch_pipeline.TOTAL_EPOCHS, 10)

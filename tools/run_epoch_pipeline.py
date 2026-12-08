@@ -77,6 +77,12 @@ INIT_SCRATCH_NAMESPACE = "dexonomy-init-v1"
 INIT_SCRATCH_OWNER = ".dexonomy-init-owner.json"
 INIT_SCRATCH_OWNER_VERSION = 1
 INIT_SYNTHETIC_MARKER_KIND = "dexonomy_unselected_family_init_marker_v1"
+# Refuse to start another local small-file stage when the node root disk is
+# already close to exhaustion.  Slurm does not advertise/reserve TmpDisk on
+# the production cranes, so this is an infrastructure guard rather than part
+# of the scientific/resume identity.
+LOCAL_SCRATCH_MIN_FREE_BYTES = 64 * 1024**3
+LOCAL_SCRATCH_MIN_FREE_INODES = 1_000_000
 # Unknown filesystems are rejected.  tmpfs/ramfs are deliberately absent: a
 # full init epoch can be large and the production fast path is specifically a
 # node-local block-device path, not an unbounded memory-backed substitute.
@@ -89,10 +95,17 @@ STORAGE_SUMMARY_NAME = "epoch-storage-summary.json"
 ELIGIBLE_MANIFEST_NAME = "eligible-template-manifest.json"
 STORAGE_SCHEMA_VERSION = 1
 EVAL_TMPL_MAX_EVO = 2
-EVAL_CONFIG_ID = hashlib.sha256(
-    b"DEXONOMY-EPOCH-EVAL-V1\0hand=sharpa\0skip_traj=true\0"
-    b"tmpl_upd_mode=hybrid\0tmpl_max_evo=2\0"
-).hexdigest()
+def eval_config_id(hand: str = "sharpa") -> str:
+    """Identity of the eval stage's fixed config; ``sharpa`` gives the historical value."""
+    return hashlib.sha256(
+        b"DEXONOMY-EPOCH-EVAL-V1\0hand=" + hand.encode() + b"\0skip_traj=true\0"
+        b"tmpl_upd_mode=hybrid\0tmpl_max_evo=2\0"
+    ).hexdigest()
+
+
+# Module-level so every commit builder/validator reads it at call time;
+# tools/run_family.py sets it to eval_config_id(<run hand>) before any stage.
+EVAL_CONFIG_ID = eval_config_id("sharpa")
 
 # This is the exact, cumulatively validated Sharpa CUDA production path.  The
 # runner deliberately does not expose backend switches for these values: a
@@ -142,7 +155,7 @@ def _key_value(raw: str) -> tuple[str, str]:
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Run exactly 10 deterministic snapshot epochs with init -> "
+            "Run up to 10 deterministic snapshot epochs with init -> "
             "grasp_admm -> eval, fixed 100-step ADMM, epoch-boundary template "
             "publication, and resumable atomic barriers."
         )
@@ -209,6 +222,15 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--init-workers", type=int, default=4)
     parser.add_argument("--eval-workers", type=int, default=4)
     parser.add_argument("--processes-per-grasp-gpu", type=int, default=1)
+    parser.add_argument(
+        "--epoch-limit",
+        type=int,
+        default=TOTAL_EPOCHS,
+        help=(
+            "operational upper bound on completed epochs; it does not alter the "
+            "stored ten-epoch scientific/resume identity"
+        ),
+    )
     parser.add_argument("--mesh-cache-size", type=int, default=32)
     parser.add_argument("--poll-seconds", type=float, default=1.0)
     parser.add_argument(
@@ -232,6 +254,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
             parser.error(f"--{name.replace('_', '-')} must be positive")
     if args.poll_seconds <= 0:
         parser.error("--poll-seconds must be positive")
+    if not 1 <= args.epoch_limit <= TOTAL_EPOCHS:
+        parser.error(f"--epoch-limit must be between 1 and {TOTAL_EPOCHS}")
     requested_init_gpus = args.init_gpus
     requested_grasp_gpus = args.grasp_gpus
     if args.stage_mode == "barrier_all_gpus":
@@ -1637,6 +1661,26 @@ def _validated_init_scratch_base(
     return base, filesystem_type, job_id
 
 
+def _assert_local_scratch_headroom(path: Path, *, stage: str) -> None:
+    """Fail before a small-file stage can endanger the node root filesystem."""
+    try:
+        filesystem = os.statvfs(path)
+    except OSError as exc:
+        raise PipelineError(f"cannot inspect local scratch capacity for {stage}: {path}") from exc
+    available_bytes = filesystem.f_bavail * filesystem.f_frsize
+    available_inodes = filesystem.f_favail
+    if available_bytes < LOCAL_SCRATCH_MIN_FREE_BYTES:
+        raise PipelineError(
+            f"local scratch has only {available_bytes / 1024**3:.1f} GiB free before "
+            f"{stage}; require at least {LOCAL_SCRATCH_MIN_FREE_BYTES / 1024**3:.0f} GiB"
+        )
+    if available_inodes < LOCAL_SCRATCH_MIN_FREE_INODES:
+        raise PipelineError(
+            f"local scratch has only {available_inodes} free inodes before {stage}; "
+            f"require at least {LOCAL_SCRATCH_MIN_FREE_INODES}"
+        )
+
+
 def _ensure_private_scratch_directory(path: Path) -> None:
     try:
         path.mkdir(mode=0o700)
@@ -2748,6 +2792,40 @@ def _build_grasp_result_commits(
         raise PipelineError(f"cannot build grasp result commits: {exc}") from exc
 
 
+def _materialize_grasp_result_commits(
+    result_commits: Sequence[dict[str, object]],
+    destination: Path,
+) -> None:
+    """Rebuild only the current epoch's successful grasps on local scratch.
+
+    This is the cross-allocation resume bridge: durable result bundles remain
+    on shared storage, while the unchanged evaluator receives its legacy tree
+    on the current node.  Exact-byte resume rejects a stale or divergent local
+    file instead of silently overwriting it.
+    """
+    try:
+        from dexonomy.util.grasp_result_bundle import (
+            GraspResultError,
+            materialize_successes,
+        )
+
+        expected = 0
+        for item in result_commits:
+            summary = materialize_successes(
+                Path(str(item["result_bundle"])), destination, resume=True
+            )
+            output_count = int(item["output_count"])
+            if int(summary["output_count"]) != output_count:
+                raise PipelineError("materialized grasp result count mismatch")
+            expected += output_count
+        if _count_npy(destination) != expected:
+            raise PipelineError("local grasp tree contains outputs outside result commits")
+    except PipelineError:
+        raise
+    except (OSError, ValueError, GraspResultError) as exc:
+        raise PipelineError(f"cannot materialize local grasp results: {exc}") from exc
+
+
 def _validated_legacy_link(link: Path, expected_target: Path, *, label: str) -> bool:
     if not os.path.lexists(link):
         return False
@@ -2826,6 +2904,8 @@ def _build_eval_storage_commits(
     packed_manifest: Path,
     wave: Path,
     result_commits: Sequence[dict[str, object]],
+    success_root: Path | None = None,
+    staged_root: Path | None = None,
     fault_injector=None,
 ) -> tuple[list[dict[str, object]], dict[str, object]]:
     """Commit eval bitmaps and eligible refs from the unchanged legacy outputs."""
@@ -2848,8 +2928,10 @@ def _build_eval_storage_commits(
             f"eval-{int(item['ordinal']):06d}.json" for item in result_commits
         }
         _assert_commit_directory(eval_root, expected_names, label="eval")
-        success_root = epoch_root / "succ_grasp" / wave.name
-        staged_root = epoch_root / "staged_new_tmpl" / "waves" / wave.name
+        if success_root is None:
+            success_root = epoch_root / "succ_grasp" / wave.name
+        if staged_root is None:
+            staged_root = epoch_root / "staged_new_tmpl" / "waves" / wave.name
         eval_summaries: list[dict[str, object]] = []
         result_eval_pairs: list[tuple[Path, Path]] = []
         for item in result_commits:
@@ -3068,24 +3150,55 @@ def _run_barrier_epoch(
 ) -> dict[str, object]:
     """Run one strict init -> ADMM -> eval barrier using every allocated GPU.
 
-    Template init markers are job-local replay state; the exact packed dataset
-    is their only durable completion commit.  Grasp/eval keep persistent atomic
-    commits.  A grasp or eval command whose operation path log is complete but
-    whose marker was lost in the post-exit crash window is recovered without
-    re-execution.
+    Init, grasp, success, evaluation staging, debug output, and operation path
+    logs are job-local replay state.  Only exact packed input, grasp/eval
+    commits, compact stage markers, and the storage summary are durable.  A
+    same-allocation retry reuses exact local files; a later allocation rebuilds
+    evaluator input from the immutable grasp result bundles.
     """
     epoch_root = run_root / "epochs" / f"epoch_{epoch_id:02d}"
     epoch_root.mkdir(parents=True, exist_ok=True)
     published_tmpl_dir = run_root / "published_new_tmpl"
     _active_snapshot(run_root)
-    staged_tmpl_root = epoch_root / "staged_new_tmpl" / "waves"
-    staged_tmpl_root.mkdir(parents=True, exist_ok=True)
-    init_root = epoch_root / "init_data"
-    wave = epoch_root / "grasp_data" / "wave_000000"
-    wave_debug = epoch_root / "debug" / wave.name
-    staged_wave = staged_tmpl_root / wave.name
-    grasp_path_log = epoch_root / "log" / f"grasp_admm_{GRASP_LOG_ID}" / "path_log.txt"
-    eval_path_log = epoch_root / "log" / f"eval_{EVAL_LOG_ID}" / "path_log.txt"
+    legacy_init_root = epoch_root / "init_data"
+    persistent_wave = epoch_root / "grasp_data" / "wave_000000"
+    persistent_wave.mkdir(parents=True, exist_ok=True)
+    legacy_grasp_path_log = (
+        epoch_root / "log" / f"grasp_admm_{GRASP_LOG_ID}" / "path_log.txt"
+    )
+    legacy_eval_path_log = (
+        epoch_root / "log" / f"eval_{EVAL_LOG_ID}" / "path_log.txt"
+    )
+    legacy_success_root = epoch_root / "succ_grasp" / persistent_wave.name
+    legacy_staged_root = (
+        epoch_root / "staged_new_tmpl" / "waves" / persistent_wave.name
+    )
+    scratch_root: Path | None = None
+    scratch_owner: dict[str, object] | None = None
+
+    def ensure_scratch(stage: str) -> Path:
+        nonlocal scratch_root, scratch_owner
+        if scratch_root is None or scratch_owner is None or not scratch_root.is_dir():
+            scratch_root, scratch_owner = _prepare_init_scratch(
+                environment=environment,
+                run_root=run_root,
+                epoch_root=epoch_root,
+                epoch_id=epoch_id,
+            )
+        _assert_local_scratch_headroom(scratch_root, stage=stage)
+        return scratch_root
+
+    def local_stage_paths(stage: str) -> tuple[Path, Path, Path, Path, Path, Path]:
+        root = ensure_scratch(stage)
+        wave = root / "grasp_data" / persistent_wave.name
+        return (
+            root,
+            wave,
+            root / "debug" / persistent_wave.name,
+            root / "succ_grasp" / persistent_wave.name,
+            root / "eval_debug" / persistent_wave.name,
+            root / "staged_new_tmpl" / "waves" / persistent_wave.name,
+        )
 
     def guard_original_templates() -> None:
         _assert_template_guard(template_dir, expected_template_hashes)
@@ -3108,17 +3221,7 @@ def _run_barrier_epoch(
             epoch_id=epoch_id,
         )
         if owned_scratch is not None:
-            try:
-                _cleanup_init_scratch(*owned_scratch)
-            except (OSError, UnicodeError, ValueError, PipelineError) as exc:
-                # Cleanup is optional once the durable pack is valid.  Never
-                # broaden deletion after a race/mismatch, and never make a
-                # dead or damaged scratch tree a resume dependency.
-                print(
-                    f"WARNING: retained unverified init scratch during packed resume: {exc}",
-                    file=sys.stderr,
-                    flush=True,
-                )
+            scratch_root, scratch_owner = owned_scratch
     if packed_manifest is None:
         persistent_marker_root = epoch_root / "stage_markers" / "init"
         persistent_markers = _read_init_completion_markers(
@@ -3127,7 +3230,6 @@ def _run_barrier_epoch(
             epoch_id=epoch_id,
             init_gpus=args.gpus,
         )
-        legacy_init_root = epoch_root / "init_data"
         if legacy_init_root.is_symlink() or (
             legacy_init_root.exists() and not legacy_init_root.is_dir()
         ):
@@ -3149,19 +3251,14 @@ def _run_barrier_epoch(
                 source_root=legacy_init_root,
             )
         else:
-            scratch_root, scratch_owner = _prepare_init_scratch(
-                environment=environment,
-                run_root=run_root,
-                epoch_root=epoch_root,
-                epoch_id=epoch_id,
-            )
-            scratch_init_root = scratch_root / "init_data"
+            local_root = ensure_scratch(f"epoch {epoch_id} init")
+            scratch_init_root = local_root / "init_data"
             if legacy_init_root.is_dir():
                 _copy_init_tree_create_equal(legacy_init_root, scratch_init_root)
             scratch_templates_with_records = _init_tree_templates_with_records(
                 scratch_init_root
             )
-            scratch_marker_root = scratch_root / "stage_markers" / "init"
+            scratch_marker_root = local_root / "stage_markers" / "init"
             for marker_index, marker_payload in persistent_markers.items():
                 if (
                     marker_payload.get("kind") != INIT_SYNTHETIC_MARKER_KIND
@@ -3177,7 +3274,7 @@ def _run_barrier_epoch(
                 args=args,
                 dexrun=dexrun,
                 repo=repo,
-                epoch_root=scratch_root,
+                epoch_root=local_root,
                 log_epoch_root=epoch_root,
                 new_tmpl_dir=published_tmpl_dir,
                 template_names=template_names,
@@ -3202,7 +3299,6 @@ def _run_barrier_epoch(
                 template_dir=template_dir,
                 source_root=scratch_init_root,
             )
-            _cleanup_init_scratch(scratch_root, scratch_owner)
     guard_original_templates()
     assert packed_manifest is not None
     try:
@@ -3216,10 +3312,10 @@ def _run_barrier_epoch(
             f"epoch {epoch_id} initialization completed without producing any candidates"
         )
 
-    # Barrier 2: all GPUs are reused by ADMM.  No init process remains because
-    # _run_init_epoch joins every per-GPU worker future before returning.
-    wave.mkdir(parents=True, exist_ok=True)
-    grasp_marker = wave / ".grasp-complete.json"
+    # Barrier 2: all GPUs are reused by ADMM.  The tiny marker and immutable
+    # result bundles are persistent; the high-cardinality output tree and its
+    # operation path log stay on the compute node.
+    grasp_marker = persistent_wave / ".grasp-complete.json"
     grasp_expected = {
         "version": 1,
         "stage_mode": "barrier_all_gpus",
@@ -3238,7 +3334,7 @@ def _run_barrier_epoch(
             result_commits = _build_grasp_result_commits(
                 epoch_root=epoch_root,
                 packed_manifest=packed_manifest,
-                wave=wave,
+                wave=persistent_wave,
             )
         marker = _read_json(grasp_marker)
         committed_output_count = sum(
@@ -3254,19 +3350,54 @@ def _run_barrier_epoch(
         commit_recovery = result_commits is not None
         recovered = commit_recovery
         legacy_recovery = False
-        if result_commits is None and grasp_path_log.is_file():
+        local_recovery = False
+        result_source: Path | None = None
+        if result_commits is None and legacy_grasp_path_log.is_file():
             remaining_init = _packed_pending_count(
-                packed_manifest, init_root, grasp_path_log
+                packed_manifest, legacy_init_root, legacy_grasp_path_log
             )
             if remaining_init == 0:
                 recovered = True
                 legacy_recovery = True
+                result_source = persistent_wave
+        if (
+            result_commits is None
+            and not recovered
+            and scratch_root is not None
+            and scratch_root.is_dir()
+        ):
+            local_wave = scratch_root / "grasp_data" / persistent_wave.name
+            local_grasp_path_log = (
+                scratch_root
+                / "log"
+                / f"grasp_admm_{GRASP_LOG_ID}"
+                / "path_log.txt"
+            )
+            if local_grasp_path_log.is_file():
+                remaining_init = _packed_pending_count(
+                    packed_manifest,
+                    scratch_root / "init_data",
+                    local_grasp_path_log,
+                )
+                if remaining_init == 0:
+                    recovered = True
+                    local_recovery = True
+                    result_source = local_wave
         if not recovered:
+            (
+                local_root,
+                local_wave,
+                local_wave_debug,
+                _local_success,
+                _local_eval_debug,
+                _local_staged,
+            ) = local_stage_paths(f"epoch {epoch_id} grasp")
+            local_wave.mkdir(parents=True, exist_ok=True)
             command = _grasp_command(
                 dexrun,
-                epoch_root=epoch_root,
-                wave_grasp_dir=wave,
-                wave_debug_dir=wave_debug,
+                epoch_root=local_root,
+                wave_grasp_dir=local_wave,
+                wave_debug_dir=local_wave_debug,
                 args=args,
                 stage_gpus=args.gpus,
                 packed_input_manifest=packed_manifest,
@@ -3278,11 +3409,28 @@ def _run_barrier_epoch(
                 label=f"epoch {epoch_id} all-GPU grasp barrier",
                 environment=environment,
             )
-        result_commits = _build_grasp_result_commits(
-            epoch_root=epoch_root,
-            packed_manifest=packed_manifest,
-            wave=wave,
-        )
+            local_grasp_path_log = (
+                local_root
+                / "log"
+                / f"grasp_admm_{GRASP_LOG_ID}"
+                / "path_log.txt"
+            )
+            remaining_init = _packed_pending_count(
+                packed_manifest, local_root / "init_data", local_grasp_path_log
+            )
+            if remaining_init:
+                raise PipelineError(
+                    f"local grasp barrier left {remaining_init} input records unconsumed"
+                )
+            result_source = local_wave
+        if result_commits is None:
+            if result_source is None:
+                raise PipelineError("grasp completion has no auditable output tree")
+            result_commits = _build_grasp_result_commits(
+                epoch_root=epoch_root,
+                packed_manifest=packed_manifest,
+                wave=result_source,
+            )
         output_count = sum(int(item["output_count"]) for item in result_commits)
         _atomic_json(
             grasp_marker,
@@ -3298,20 +3446,21 @@ def _run_barrier_epoch(
                 "output_count": output_count,
                 "recovered_from_commits": commit_recovery,
                 "recovered_from_path_log": legacy_recovery,
+                "recovered_from_local_scratch": local_recovery,
             },
         )
     assert result_commits is not None
     guard_original_templates()
 
-    # Barrier 3: evaluation cannot observe a partially written grasp tree and
-    # writes only into the epoch staging area.  Publication remains in main(),
-    # after this function has verified the complete eval drain.
-    eval_marker = wave / ".eval-complete.json"
+    # Barrier 3: evaluation receives a local materialization of the immutable
+    # result bundles.  Success and eligible symlink forests remain local and
+    # are collapsed into compact eval commits before scratch cleanup.
+    eval_marker = persistent_wave / ".eval-complete.json"
     eval_expected = {
         "version": 1,
         "stage_mode": "barrier_all_gpus",
         "epoch": epoch_id,
-        "wave": wave.name,
+        "wave": persistent_wave.name,
     }
     eval_complete = _completion_marker_matches(eval_marker, eval_expected)
     complete_eval = _eval_commits_complete(
@@ -3324,8 +3473,10 @@ def _run_barrier_epoch(
             complete_eval = _build_eval_storage_commits(
                 epoch_root=epoch_root,
                 packed_manifest=packed_manifest,
-                wave=wave,
+                wave=persistent_wave,
                 result_commits=result_commits,
+                success_root=legacy_success_root,
+                staged_root=legacy_staged_root,
             )
         eval_commits, eligible_summary = complete_eval
         marker = _read_json(eval_marker)
@@ -3342,21 +3493,63 @@ def _run_barrier_epoch(
         commit_recovery = complete_eval is not None
         recovered = commit_recovery
         legacy_recovery = False
-        if complete_eval is None and eval_path_log.is_file():
+        local_recovery = False
+        eval_source: tuple[Path, Path, Path] | None = None
+        if complete_eval is None and legacy_eval_path_log.is_file():
             remaining_eval = _result_pending_count(
-                result_commits, wave, eval_path_log
+                result_commits, persistent_wave, legacy_eval_path_log
             )
             if remaining_eval == 0:
                 recovered = True
                 legacy_recovery = True
+                eval_source = (
+                    persistent_wave,
+                    legacy_success_root,
+                    legacy_staged_root,
+                )
+        if (
+            complete_eval is None
+            and not recovered
+            and scratch_root is not None
+            and scratch_root.is_dir()
+        ):
+            local_wave = scratch_root / "grasp_data" / persistent_wave.name
+            local_eval_path_log = (
+                scratch_root / "log" / f"eval_{EVAL_LOG_ID}" / "path_log.txt"
+            )
+            if local_eval_path_log.is_file():
+                _materialize_grasp_result_commits(result_commits, local_wave)
+                remaining_eval = _result_pending_count(
+                    result_commits, local_wave, local_eval_path_log
+                )
+                if remaining_eval == 0:
+                    recovered = True
+                    local_recovery = True
+                    eval_source = (
+                        local_wave,
+                        scratch_root / "succ_grasp" / persistent_wave.name,
+                        scratch_root
+                        / "staged_new_tmpl"
+                        / "waves"
+                        / persistent_wave.name,
+                    )
         if not recovered:
+            (
+                local_root,
+                local_wave,
+                _local_grasp_debug,
+                local_success,
+                local_eval_debug,
+                local_staged,
+            ) = local_stage_paths(f"epoch {epoch_id} eval")
+            _materialize_grasp_result_commits(result_commits, local_wave)
             command = _eval_command(
                 dexrun,
-                epoch_root=epoch_root,
-                wave_grasp_dir=wave,
-                wave_succ_dir=epoch_root / "succ_grasp" / wave.name,
-                wave_debug_dir=epoch_root / "eval_debug" / wave.name,
-                new_tmpl_dir=staged_wave,
+                epoch_root=local_root,
+                wave_grasp_dir=local_wave,
+                wave_succ_dir=local_success,
+                wave_debug_dir=local_eval_debug,
+                new_tmpl_dir=local_staged,
                 n_worker=args.eval_workers,
             )
             _run_stage(
@@ -3366,12 +3559,28 @@ def _run_barrier_epoch(
                 label=f"epoch {epoch_id} eval barrier",
                 environment=environment,
             )
+            local_eval_path_log = (
+                local_root / "log" / f"eval_{EVAL_LOG_ID}" / "path_log.txt"
+            )
+            remaining_eval = _result_pending_count(
+                result_commits, local_wave, local_eval_path_log
+            )
+            if remaining_eval:
+                raise PipelineError(
+                    f"local eval barrier left {remaining_eval} grasp records unconsumed"
+                )
+            eval_source = (local_wave, local_success, local_staged)
         if complete_eval is None:
+            if eval_source is None:
+                raise PipelineError("eval completion has no auditable local output trees")
+            eval_wave, eval_success, eval_staged = eval_source
             complete_eval = _build_eval_storage_commits(
                 epoch_root=epoch_root,
                 packed_manifest=packed_manifest,
-                wave=wave,
+                wave=eval_wave,
                 result_commits=result_commits,
+                success_root=eval_success,
+                staged_root=eval_staged,
             )
         eval_commits, eligible_summary = complete_eval
         evaluated_count = sum(
@@ -3387,16 +3596,20 @@ def _run_barrier_epoch(
                 "input_count": evaluated_count,
                 "recovered_from_commits": commit_recovery,
                 "recovered_from_path_log": legacy_recovery,
+                "recovered_from_local_scratch": local_recovery,
             },
         )
     guard_original_templates()
-    return _commit_epoch_storage_summary(
+    storage_summary = _commit_epoch_storage_summary(
         epoch_root=epoch_root,
         packed_manifest=packed_manifest,
         result_commits=result_commits,
         eval_commits=eval_commits,
         eligible_summary=eligible_summary,
     )
+    if scratch_root is not None and scratch_owner is not None:
+        _cleanup_init_scratch(scratch_root, scratch_owner)
+    return storage_summary
 
 
 def _prepare_run(
@@ -3577,13 +3790,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             }
         )
         print(
-            f"Starting fixed {TOTAL_EPOCHS}-epoch append-only-catalog pipeline: "
+            f"Starting append-only-catalog pipeline through epoch "
+            f"{args.epoch_limit - 1} of the fixed {TOTAL_EPOCHS}-epoch identity: "
             f"stage_mode={args.stage_mode}, init GPUs={args.init_gpus}, "
             f"grasp GPUs={args.grasp_gpus}, n_cfg={args.n_cfg}",
             flush=True,
         )
 
-        for epoch_id in range(TOTAL_EPOCHS):
+        for epoch_id in range(args.epoch_limit):
             active_epoch = epoch_id
             active_epoch_was_started = False
             epoch_root = run_root / "epochs" / f"epoch_{epoch_id:02d}"
@@ -3717,27 +3931,34 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         active_epoch = None
         _assert_template_guard(template_dir, expected_hashes)
-        final_catalog_path = _catalog_path(run_root, TOTAL_EPOCHS - 1)
-        final_catalog = _validate_catalog(
-            final_catalog_path, expected_epoch=TOTAL_EPOCHS - 1
-        )
-        _atomic_json(
-            run_root / "checkpoint.json",
-            {
-                "status": "completed",
-                "epochs": TOTAL_EPOCHS,
-                "completed_at": time.time(),
-                "admm_steps": 100,
-                "stage_mode": args.stage_mode,
-                "template_update_mode": "hybrid",
-                "template_feedback": "append_only_exact_catalog_v1",
-                "published_catalog": str(final_catalog_path.relative_to(run_root)),
-                "published_catalog_id": final_catalog["catalog_id"],
-                "published_catalog_sha256": final_catalog["sha256"],
-                "published_templates_total": final_catalog["total_record_count"],
-            },
-        )
-        print(f"All {TOTAL_EPOCHS} epochs completed: {run_root}", flush=True)
+        if args.epoch_limit == TOTAL_EPOCHS:
+            final_catalog_path = _catalog_path(run_root, TOTAL_EPOCHS - 1)
+            final_catalog = _validate_catalog(
+                final_catalog_path, expected_epoch=TOTAL_EPOCHS - 1
+            )
+            _atomic_json(
+                run_root / "checkpoint.json",
+                {
+                    "status": "completed",
+                    "epochs": TOTAL_EPOCHS,
+                    "completed_at": time.time(),
+                    "admm_steps": 100,
+                    "stage_mode": args.stage_mode,
+                    "template_update_mode": "hybrid",
+                    "template_feedback": "append_only_exact_catalog_v1",
+                    "published_catalog": str(final_catalog_path.relative_to(run_root)),
+                    "published_catalog_id": final_catalog["catalog_id"],
+                    "published_catalog_sha256": final_catalog["sha256"],
+                    "published_templates_total": final_catalog["total_record_count"],
+                },
+            )
+            print(f"All {TOTAL_EPOCHS} epochs completed: {run_root}", flush=True)
+        else:
+            print(
+                f"Operational target reached: {args.epoch_limit} completed epochs; "
+                "the ten-epoch resume identity remains unchanged.",
+                flush=True,
+            )
         exit_code = 0
     except Exception as exc:
         if run_root is not None and active_epoch is not None and active_epoch_was_started:

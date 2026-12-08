@@ -158,8 +158,8 @@ class EpochEvolutionFixture(unittest.TestCase):
                 epoch_id = int(_override(command, "op.epoch_offset="))
                 epoch_root = run_root / "epochs" / f"epoch_{epoch_id:02d}"
             else:
-                epoch_root = stage_root
-                epoch_id = int(epoch_root.name.rsplit("_", 1)[1])
+                epoch_id = int(stage_root.name.rsplit("-", 1)[1])
+                epoch_root = run_root / "epochs" / f"epoch_{epoch_id:02d}"
 
             if operation == "op=init":
                 catalog_args = [
@@ -214,19 +214,19 @@ class EpochEvolutionFixture(unittest.TestCase):
                     _override(command, "op.grasp.packed_input_manifest=")
                 )
                 inputs = [
-                    (epoch_root / "init_data" / logical_path).resolve()
+                    (stage_root / "init_data" / logical_path).resolve()
                     for logical_path, _payload in run_epoch_pipeline.ExactNpyDataset(
                         packed_manifest
                     ).iter_raw()
                 ]
                 path_log = (
-                    epoch_root / "log" / "grasp_admm_0" / "path_log.txt"
+                    stage_root / "log" / "grasp_admm_0" / "path_log.txt"
                 )
                 path_log.parent.mkdir(parents=True, exist_ok=True)
                 path_log.write_text(
                     "".join(f"{path.resolve()}\n" for path in inputs)
                 )
-                wave = epoch_root / "grasp_data" / "wave_000000"
+                wave = Path(_override(command, "grasp_dir="))
                 for ordinal, (relative, nc) in enumerate(
                     self.generated_templates(epoch_id)
                 ):
@@ -238,9 +238,9 @@ class EpochEvolutionFixture(unittest.TestCase):
                 return
 
             if operation == "op=eval":
-                wave = epoch_root / "grasp_data" / "wave_000000"
+                wave = Path(_override(command, "grasp_dir="))
                 outputs = sorted(wave.rglob("*.npy"))
-                path_log = epoch_root / "log" / "eval_0" / "path_log.txt"
+                path_log = stage_root / "log" / "eval_0" / "path_log.txt"
                 path_log.parent.mkdir(parents=True, exist_ok=True)
                 path_log.write_text(
                     "".join(f"{path.resolve()}\n" for path in outputs)
@@ -449,23 +449,23 @@ class EpochEvolutionFixture(unittest.TestCase):
         catalog_path = run_epoch_pipeline._catalog_path(run_root, 0)
         catalog_bytes = catalog_path.read_bytes()
         catalog_hash = _sha256(catalog_path)
-        grasp_log = (
-            run_root
-            / "epochs"
-            / "epoch_00"
-            / "log"
-            / "grasp_admm_0"
-            / "path_log.txt"
+        epoch_root = run_root / "epochs" / "epoch_00"
+        self.assertFalse((epoch_root / "log/grasp_admm_0/path_log.txt").exists())
+        self.assertFalse((epoch_root / "log/eval_0/path_log.txt").exists())
+        commit_paths = sorted(
+            path
+            for path in epoch_root.rglob("*")
+            if path.is_file()
+            and (
+                "storage_commits" in path.parts
+                or path.name
+                in {
+                    run_epoch_pipeline.ELIGIBLE_MANIFEST_NAME,
+                    run_epoch_pipeline.STORAGE_SUMMARY_NAME,
+                }
+            )
         )
-        eval_log = (
-            run_root
-            / "epochs"
-            / "epoch_00"
-            / "log"
-            / "eval_0"
-            / "path_log.txt"
-        )
-        log_bytes = (grasp_log.read_bytes(), eval_log.read_bytes())
+        commit_bytes = {path: path.read_bytes() for path in commit_paths}
 
         resumed_stage_calls = []
         with (
@@ -489,7 +489,7 @@ class EpochEvolutionFixture(unittest.TestCase):
         self.assertEqual(catalog_path.read_bytes(), catalog_bytes)
         self.assertEqual(_sha256(catalog_path), catalog_hash)
         self.assertEqual(
-            (grasp_log.read_bytes(), eval_log.read_bytes()), log_bytes
+            {path: path.read_bytes() for path in commit_paths}, commit_bytes
         )
         checkpoint = run_epoch_pipeline._read_json(
             run_root / "epochs" / "epoch_00" / "checkpoint.json"
