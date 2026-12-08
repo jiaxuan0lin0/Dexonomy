@@ -207,12 +207,51 @@ def _customized_collate_fn(list_data):
     return ret_data
 
 
+class ShardedBatchSampler(torch.utils.data.Sampler):
+    """Yield every ``shard_count``-th sequential batch, starting at ``shard_index``.
+
+    Batch ``b`` always contains dataset indices ``[b * batch_size, (b + 1) *
+    batch_size)``, exactly like ``DataLoader(batch_size=..., shuffle=False)``.
+    Sharding therefore only decides which process computes a batch; it never
+    changes batch membership, the per-batch sample key, or any derived seed.
+    """
+
+    def __init__(self, n_items: int, batch_size: int, shard_index: int, shard_count: int):
+        n_items, batch_size = int(n_items), int(batch_size)
+        shard_index, shard_count = int(shard_index), int(shard_count)
+        if batch_size < 1:
+            raise ValueError("batch_size must be positive")
+        if shard_count < 1 or not 0 <= shard_index < shard_count:
+            raise ValueError(
+                f"invalid batch shard {shard_index}/{shard_count}; "
+                "require 0 <= index < count"
+            )
+        self.n_items = n_items
+        self.batch_size = batch_size
+        self.shard_index = shard_index
+        self.shard_count = shard_count
+
+    @property
+    def n_batches(self) -> int:
+        return (self.n_items + self.batch_size - 1) // self.batch_size
+
+    def __iter__(self):
+        for batch_id in range(self.shard_index, self.n_batches, self.shard_count):
+            start = batch_id * self.batch_size
+            yield list(range(start, min(start + self.batch_size, self.n_items)))
+
+    def __len__(self) -> int:
+        return len(range(self.shard_index, self.n_batches, self.shard_count))
+
+
 def get_object_dataloader(
     cfg,
     n_worker,
     deterministic_sampling=False,
     deterministic_seed=12,
     epoch_id=0,
+    batch_shard_index=0,
+    batch_shard_count=1,
 ):
     dataset = ObjSampleDataset(
         n_init_point=cfg.n_init_point,
@@ -229,6 +268,22 @@ def get_object_dataloader(
         loader_generator = torch.Generator(device="cpu")
         loader_generator.manual_seed(
             stable_seed(deterministic_seed, "dataloader", epoch_id)
+        )
+    if int(batch_shard_count) != 1:
+        # Only the deterministic path derives every seed from the batch itself
+        # (scene paths and the batch sample key).  The legacy random path draws
+        # from process-global RNG state, so splitting it would change results.
+        if not deterministic_sampling:
+            raise ValueError("batch sharding requires deterministic sampling")
+        return DataLoader(
+            dataset,
+            batch_sampler=ShardedBatchSampler(
+                len(dataset), cfg.batch_size, batch_shard_index, batch_shard_count
+            ),
+            num_workers=n_worker,
+            collate_fn=_customized_collate_fn,
+            pin_memory=True,
+            generator=loader_generator,
         )
     dataloader = DataLoader(
         dataset,

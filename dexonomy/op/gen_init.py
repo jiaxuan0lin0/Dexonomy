@@ -354,6 +354,13 @@ def operate_init(cfg):
     deterministic_snapshot = bool(cfg.get("tmpl_snapshot_deterministic", False))
     deterministic_seed = int(cfg.get("tmpl_snapshot_seed", 12))
     template_catalog_path = cfg.get("tmpl_catalog_path", None)
+    # Execution-only partitioning: this process computes every
+    # batch_shard_count-th batch.  Each batch keeps its membership, sample key
+    # and seeds, so the union of all shards equals one unsharded run.
+    batch_shard_index = int(op_cfg.object.get("batch_shard_index", 0))
+    batch_shard_count = int(op_cfg.object.get("batch_shard_count", 1))
+    if batch_shard_count != 1 and not deterministic_snapshot:
+        raise ValueError("op.object.batch_shard_count > 1 requires tmpl_snapshot_deterministic")
     assert op_cfg.device in ["cpu", "cuda"]
     if op_cfg.device == "cuda":
         torch.cuda.set_device(cfg.init_gpu[0])
@@ -399,7 +406,16 @@ def operate_init(cfg):
                     deterministic_sampling=True,
                     deterministic_seed=deterministic_seed,
                     epoch_id=epoch_id,
+                    batch_shard_index=batch_shard_index,
+                    batch_shard_count=batch_shard_count,
                 )
+                if batch_shard_count != 1:
+                    logging.info(
+                        "Batch shard %d/%d: %d batches",
+                        batch_shard_index,
+                        batch_shard_count,
+                        len(epoch_obj_loader),
+                    )
             assert epoch_obj_loader is not None
             for obj_sample in epoch_obj_loader:
                 scene_paths = [str(path) for path in obj_sample["scene_path"]]
