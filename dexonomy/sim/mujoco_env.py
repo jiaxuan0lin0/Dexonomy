@@ -20,6 +20,29 @@ from dexonomy.util.np_util import (
 )
 from dexonomy.sim.basic import HandCfg, SimCfg
 
+HAND_SIDECAR_SCHEMA = "dexonomy_hand_sidecar_v1"
+DEFAULT_JOINT_LIMIT_MARGIN = 0.1  # rad; MuJoCo limit constraints engage this far inside the range
+
+
+def load_hand_sidecar(xml_path: str) -> dict | None:
+    """Optional per-hand settings next to the MJCF: ``<stem>_dexonomy.json`` (e.g. ``right_dexonomy.json``).
+
+    Hands without the file keep the historical behaviour (0.1 rad joint-limit margin, the sim
+    config's hand geom margin, no coupled limits).  Recognised keys: ``joint_limit_margin`` [rad],
+    ``hand_geom_margin`` [m] and ``coupled_side_limits`` (firmware tables, see
+    :meth:`MuJoCo_BaseEnv._coupled_side_bounds`).
+    """
+    path = os.path.splitext(os.path.abspath(xml_path))[0] + "_dexonomy.json"
+    if not os.path.exists(path):
+        return None
+    import json
+
+    with open(path) as fh:
+        sidecar = json.load(fh)
+    if sidecar.get("schema") != HAND_SIDECAR_SCHEMA:
+        raise ValueError(f"{path}: unsupported hand sidecar schema {sidecar.get('schema')!r}")
+    return sidecar
+
 
 class MuJoCo_BaseEnv:
     def __init__(
@@ -53,6 +76,7 @@ class MuJoCo_BaseEnv:
         if debug_render or debug_view:
             self._add_for_visualization()
 
+        self._hand_sidecar = load_hand_sidecar(hand_cfg.xml_path)
         self._add_hand(
             hand_cfg.xml_path,
             hand_cfg.freejoint,
@@ -105,6 +129,7 @@ class MuJoCo_BaseEnv:
         )
         self._hand_nv = self._model.nv - self._obj_nv
         self._hand_qpos2ctrl_mat = self._hand_qpos2ctrl_mat[..., : self._hand_nv]
+        self._coupled = self._build_coupled_limits()
 
         # For IK-based ctrl
         if hand_cfg.arm_flag and hand_cfg.ee_name is not None:
@@ -196,14 +221,17 @@ class MuJoCo_BaseEnv:
             )
         child_spec.meshdir = self._spec.meshdir
         self.n_hand_body = len(child_spec.bodies)
+        sidecar = self._hand_sidecar or {}
+        joint_margin = float(sidecar.get("joint_limit_margin", DEFAULT_JOINT_LIMIT_MARGIN))
+        hand_margin = float(sidecar.get("hand_geom_margin", self._cfg.hand_margin))
         for j in child_spec.joints:
-            j.margin = 0.1
+            j.margin = joint_margin
         for g in child_spec.geoms:
             # This solimp and solref comes from the Shadow Hand xml
             # The body will be more "rigid" and less "soft"
             g.solimp[:3] = [0.5, 0.99, 0.0001]
             g.solref[:2] = [0.005, 1]
-            g.margin = self._cfg.hand_margin
+            g.margin = hand_margin
 
         attach_frame = self._spec.worldbody.add_frame()
         child_world = attach_frame.attach_body(
@@ -376,6 +404,63 @@ class MuJoCo_BaseEnv:
         mujoco.mj_integratePos(self._model, new_qpos, dq, 1.0)
         return new_qpos[:-obj_nq]
 
+    def _build_coupled_limits(self) -> dict | None:
+        """Index the sidecar's coupled side (AA) limit tables into this compiled model."""
+        spec = (self._hand_sidecar or {}).get("coupled_side_limits")
+        if not spec:
+            return None
+        partner_qadr, side_qadr, side_act, tables, soft = [], [], [], [], []
+        for pair in spec["pairs"]:
+            partner = self._model.joint(self._cfg.hand_prefix + pair["partner_joint"]).id
+            side = self._model.joint(self._cfg.hand_prefix + pair["side_joint"]).id
+            acts = [
+                a for a in range(self._model.nu)
+                if self._model.actuator_trntype[a] == mujoco.mjtTrn.mjTRN_JOINT
+                and self._model.actuator_trnid[a, 0] == side
+            ]
+            if len(acts) != 1:
+                raise ValueError(f"coupled side joint {pair['side_joint']} needs exactly one joint actuator")
+            table = np.asarray(pair["entries"], dtype=np.float64)
+            if table.shape != (int(spec["entries_per_table"]), 2) or not np.all(table[:, 0] <= table[:, 1]):
+                raise ValueError(f"malformed coupled table {pair['key']}")
+            partner_qadr.append(self._model.jnt_qposadr[partner])
+            side_qadr.append(self._model.jnt_qposadr[side])
+            side_act.append(acts[0])
+            tables.append(table)
+            # The side joint's own (scalar soft) range bounds the table range.
+            soft.append(self._model.jnt_range[side].astype(np.float64))
+        return {
+            "partner_qadr": np.asarray(partner_qadr),
+            "side_qadr": np.asarray(side_qadr),
+            "side_act": np.asarray(side_act),
+            "table": np.stack(tables),
+            "soft": np.stack(soft),
+            "offset_deg": float(spec["index_offset_deg"]),
+            "tolerance": np.radians(float(spec.get("check_tolerance_deg", 0.0))),
+        }
+
+    def _coupled_side_bounds(self, partner: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Firmware coupled range of each side joint at its partner (FE) angle [rad].
+
+        Sharpa Wave v3.0.11 ``Joint::limitCommand``: ``x = degrees(partner) + 49``, held at the
+        first/last of the 180 entries, linear between neighbours; then within the side joint's
+        own soft range.  Same rule as the RL repo's ``manipulation/sharpa_coupled_limits.py``.
+        """
+        c = self._coupled
+        n = c["table"].shape[1]
+        x = np.clip(np.degrees(partner) + c["offset_deg"], 0.0, n - 1.0)
+        lower = np.minimum(np.floor(x).astype(np.int64), n - 2)
+        frac = (x - lower)[:, None]
+        rows = np.arange(len(lower))
+        bounds = c["table"][rows, lower] + frac * (c["table"][rows, lower + 1] - c["table"][rows, lower])
+        return np.maximum(bounds[:, 0], c["soft"][:, 0]), np.minimum(bounds[:, 1], c["soft"][:, 1])
+
+    def _clamp_coupled_ctrl(self) -> None:
+        """Clamp side-joint targets to the coupled range at the measured partner angles (as the firmware does)."""
+        c = self._coupled
+        lower, upper = self._coupled_side_bounds(self._data.qpos[c["partner_qadr"]])
+        self._data.ctrl[c["side_act"]] = np.clip(self._data.ctrl[c["side_act"]], lower, upper)
+
     def set_ctrl(self, hand_qpos, ctrl_type="ee_pose", skip_mocap=False) -> np.ndarray:
         if ctrl_type == "joint_angle":
             self._data.ctrl[:] = self._hand_qpos2ctrl_mat @ hand_qpos
@@ -392,6 +477,8 @@ class MuJoCo_BaseEnv:
             raise NotImplementedError(
                 f"Unsupported control type: {ctrl_type}. Available choices: ['ee_pose', 'joint_angle']"
             )
+        if self._coupled is not None:
+            self._clamp_coupled_ctrl()
         return hand_qpos
 
     def get_active_obj_pose(self) -> np.ndarray:
@@ -435,6 +522,14 @@ class MuJoCo_BaseEnv:
                 limit_upper = self._model.jnt_range[j, 1]
                 if hand_qpos_j < limit_lower + thre or hand_qpos_j > limit_upper - thre:
                     return False
+        if self._coupled is not None:
+            # Side joints are held by the clamped PD target, not by a joint limit, so joint friction
+            # can leave them a fraction of a degree outside; the sidecar's tolerance allows that.
+            lower, upper = self._coupled_side_bounds(self._data.qpos[self._coupled["partner_qadr"]])
+            side = self._data.qpos[self._coupled["side_qadr"]]
+            tol = self._coupled["tolerance"]
+            if np.any(side < lower + thre - tol) or np.any(side > upper - thre + tol):
+                return False
         return True
 
     def get_contacts(self, obj_margin=None) -> tuple[dict, dict]:
@@ -519,6 +614,10 @@ class MuJoCo_BaseEnv:
             self._model.key_ctrl[0] = np.copy(self._data.ctrl)
 
         mujoco.mj_resetDataKeyframe(self._model, self._data, 0)
+        if set_ctrl and self._coupled is not None:
+            # set_ctrl ran at the previous pose; the firmware clamps at the measured (new) one.
+            self._clamp_coupled_ctrl()
+            self._model.key_ctrl[0] = np.copy(self._data.ctrl)
         mujoco.mj_forward(self._model, self._data)
         return
 

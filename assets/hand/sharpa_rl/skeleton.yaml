@@ -1,0 +1,44 @@
+# Collision skeleton mapped from the Shadow hand skeleton.
+# Each row is [start_x, start_y, start_z, end_x, end_y, end_z]
+# in the corresponding Sharpa body-local frame.
+
+# Shadow rh_palm: one longitudinal segment below each finger ray.
+right_hand_C_MC:
+  - [0.0010,  0.0303, 0.0959, 0.0010,  0.0303, 0.0000]
+  - [0.0000,  0.0100, 0.0989, 0.0000,  0.0100, 0.0000]
+  - [0.0015, -0.0103, 0.0929, 0.0015, -0.0103, 0.0000]
+  - [0.0000, -0.0263, 0.0400, 0.0000, -0.0263, 0.0000]
+
+# Shadow rh_ffproximal / rh_ffmiddle.
+right_index_PP:
+  - [0.0000, 0.0000, 0.0000, 0.0470, 0.0000, 0.0000]
+right_index_MP:
+  - [0.0000, 0.0000, 0.0000, 0.0315, 0.0000, 0.0000]
+
+# Shadow rh_mfproximal / rh_mfmiddle.
+right_middle_PP:
+  - [0.0000, 0.0000, 0.0000, 0.0470, 0.0000, 0.0000]
+right_middle_MP:
+  - [0.0000, 0.0000, 0.0000, 0.0315, 0.0000, 0.0000]
+
+# Shadow rh_rfproximal / rh_rfmiddle.
+right_ring_PP:
+  - [0.0000, 0.0000, 0.0000, 0.0470, 0.0000, 0.0000]
+right_ring_MP:
+  - [0.0000, 0.0000, 0.0000, 0.0315, 0.0000, 0.0000]
+
+# Shadow rh_lfmetacarpal / rh_lfproximal / rh_lfmiddle.
+right_pinky_MC:
+  - [0.0110, -0.0050, 0.0140, 0.0110, -0.0050, 0.0520]
+right_pinky_PP:
+  - [0.0000, 0.0000, 0.0000, 0.0470, 0.0000, 0.0000]
+right_pinky_MP:
+  - [0.0000, 0.0000, 0.0000, 0.0315, 0.0000, 0.0000]
+
+# Shadow rh_thproximal / rh_thmiddle.
+right_thumb_MC:
+  - [0.0000, 0.0000, 0.0000, 0.0650, 0.0060, -0.010392]
+right_thumb_PP:
+  - [0.0000, 0.0000, 0.0000, 0.0390, 0.0000, 0.0000]
+
+# Distal segments are intentionally omitted, as in the Shadow reference.

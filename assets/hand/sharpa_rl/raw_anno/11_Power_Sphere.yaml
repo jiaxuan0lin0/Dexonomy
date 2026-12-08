@@ -1,0 +1,34 @@
+qpos:
+- 1.271
+- -0.311
+- 0.048
+- -0.338
+- 0.472
+- 1.16
+- -0.048
+- 0.55
+- 0.55
+- 1.02
+- -0.014
+- 0.55
+- 0.55
+- 1.0
+- 0.058
+- 0.55
+- 0.55
+- 0.001
+- 1.09
+- 0.062
+- 0.55
+- 0.55
+contact:
+  right_index_DP: 7
+  right_index_MP: 4
+  right_middle_DP: 0
+  right_middle_MP: 0
+  right_ring_DP: 7
+  right_ring_MP: 4
+  right_pinky_DP: 6
+  right_pinky_MP: 4
+  right_thumb_DP: 7
+  right_thumb_PP: 2

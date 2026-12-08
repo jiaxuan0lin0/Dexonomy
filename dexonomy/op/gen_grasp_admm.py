@@ -435,6 +435,12 @@ def create_hand_projection_oracle_context(
     )
 
 
+# Hands sharing the Sharpa MJCF structure (bodies, collision geoms) that the exact
+# projection and the batched production path were validated on.  ``sharpa_rl`` differs
+# only in joint ranges, drive gains and armature (tests/test_sharpa_rl_hand.py).
+SHARPA_FAST_PATH_HANDS = ("sharpa", "sharpa_rl")
+
+
 def create_sharpa_projection_plan(
     env: MuJoCo_OptEnv,
     hand_cbody: List[str],
@@ -1681,7 +1687,7 @@ def _validate_batch2_grasp_states(
         raise ValueError("The B=2 gate requires one shared CUDA device")
     if first.nc != second.nc:
         raise ValueError("The B=2 gate requires the same contact count")
-    if any(str(state.cfg.hand_name) != "sharpa" for state in states):
+    if any(str(state.cfg.hand_name) not in SHARPA_FAST_PATH_HANDS for state in states):
         raise ValueError("The B=2 state machine is restricted to Sharpa")
     if any(int(state.grasp_cfg.step_obj) != 1 for state in states):
         raise ValueError(
@@ -2618,7 +2624,7 @@ def _batch2_scene_config_signature(param) -> tuple | None:
             return None
         if _cfg_value(cfg, "legacy_api", missing) is not False:
             return None
-        if str(_cfg_value(cfg, "hand_name", missing)) != "sharpa":
+        if str(_cfg_value(cfg, "hand_name", missing)) not in SHARPA_FAST_PATH_HANDS:
             return None
         if str(_cfg_value(cfg, "tmpl_upd_mode", missing)) != "hybrid":
             return None

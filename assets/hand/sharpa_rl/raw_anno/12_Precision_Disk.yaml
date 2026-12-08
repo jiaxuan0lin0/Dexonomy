@@ -1,0 +1,31 @@
+qpos:
+- 0.537
+- -0.18
+- 0.387
+- -0.04
+- 0.477
+- 0.03
+- -0.242
+- 0.75
+- 0.75
+- 0.03
+- -0.005
+- 0.75
+- 0.75
+- 0.0
+- 0.163
+- 0.8
+- 0.8
+- 0.09
+- -0.01
+- 0.314
+- 0.86
+- 0.86
+contact:
+  right_index_DP: 8
+  right_middle_DP: 6
+  right_ring_DP: 8
+  right_pinky_DP: 7
+  right_thumb_DP: 8
+  right_thumb_PP: 3
+  right_hand_C_MC: 0
