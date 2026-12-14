@@ -154,11 +154,12 @@ def _evaluate(grasp_path: str, eval_cfg: dict) -> bool:
     op = eval_cfg["op"]
     env = MuJoCo_EvalEnv(hand_cfg=HandCfg(eval_cfg["hand"]["xml_path"], freejoint=True), scene_cfg=scene_cfg,
                          sim_cfg=MuJoCo_EvalCfg(miu_coef=list(op["miu_coef"])), debug_render=False,
-                         debug_view=False, hard=op["hard"])
+                         debug_view=False, hard=op["hard"], lift=bool(op.get("lift", False)))
     planner = get_planner(scene_cfg["task"])
     ctrl, ctrl_type, ext_dir, target = planner.plan_trajectory(
         np.copy(env.get_active_obj_pose()), data["pregrasp_qpos"], data["grasp_qpos"], data["squeeze_qpos"], None)
     ok, _, _ = env.eval_fc(ctrl, ctrl_type, ext_dir, target, op["trans_thre"], op["rot_thre"])
+    _WORKER["eval_normal_n"] = getattr(env, "squeeze_normal_n", None)
     return bool(ok)
 
 
@@ -176,6 +177,7 @@ def _run_one(task: tuple) -> dict:
     if out["passed_admm"]:
         t0 = time.perf_counter()
         out["passed_eval"] = _evaluate(grasp_path, eval_cfg)
+        out["eval_normal_n"] = _WORKER.pop("eval_normal_n", None)
         out["eval_seconds"] = time.perf_counter() - t0
         out["grasp_path"] = grasp_path
     else:
@@ -220,7 +222,9 @@ class GraspOptimizer:
                  regularise=False, seed: int = 0, trans_sigma: float = 0.005, rot_sigma_deg: float = 5.0,
                  joint_sigma: float = 0.05, near: float = 0.02, far: float = 0.10,
                  rule: str = "per_digit", pieces: str = "parts", keep_files: bool = False,
-                 ceiling_z: float | None = None, squeeze_force_n: float | None = None) -> list[dict]:
+                 ceiling_z: float | None = None, squeeze_force_n: float | None = None,
+                 object_mass_kg: float | None = None, lift_test: bool = False,
+                 trans_thre: float | None = None, rot_thre: float | None = None) -> list[dict]:
         """Refine ``n`` copies of the given hand pose; copy 0 is the pose itself.
 
         ``object_mesh``: path, trimesh or (vertices, faces) in the object frame
@@ -265,6 +269,19 @@ class GraspOptimizer:
 
             grasp_cfg = copy.deepcopy(grasp_cfg)
             grasp_cfg["op"]["grasp"]["filter"]["qp"]["squeeze_force_n"] = float(squeeze_force_n)
+        # the eval of this object (the cached config left as it is): its own mass (else op=eval's obj_mass, 0.1 kg),
+        # tested as lifted (MuJoCo_EvalEnv lift: no plane under it, its weight with each push), the caller's thresholds
+        if object_mass_kg or lift_test or trans_thre is not None or rot_thre is not None:
+            import copy
+
+            eval_cfg = copy.deepcopy(eval_cfg)
+            if object_mass_kg:
+                eval_cfg["obj_mass"] = float(object_mass_kg)
+            eval_cfg["op"]["lift"] = bool(lift_test)
+            if trans_thre is not None:
+                eval_cfg["op"]["trans_thre"] = float(trans_thre)
+            if rot_thre is not None:
+                eval_cfg["op"]["rot_thre"] = float(rot_thre)
         T0 = np.asarray(T_world_r_wrist_init, dtype=np.float64)
         q_raw = (self.kit.joints_from_named(joints_init) if isinstance(joints_init, dict)
                  else np.asarray(joints_init, dtype=np.float64))
@@ -288,6 +305,7 @@ class GraspOptimizer:
         results = []
         for k, (o, (T_init, q_init, cs)) in enumerate(zip(outs, inits)):
             r = {"copy": k, "passed_admm": o["passed_admm"], "passed_eval": o["passed_eval"],
+                 "eval_normal_n": o.get("eval_normal_n"),
                  "init_contacts": list(cs.hand_cbody), "admm_seconds": round(o["admm_seconds"], 3)}
             if o["passed_admm"]:
                 g = np.load(o["grasp_path"], allow_pickle=True).item()

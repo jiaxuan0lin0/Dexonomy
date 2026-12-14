@@ -489,13 +489,17 @@ class MuJoCo_BaseEnv:
             ]
         )
 
-    def set_active_obj_ext_fdir(self, ext_fdir) -> None:
+    def set_active_obj_ext_fdir(self, ext_fdir, weight: bool = False) -> None:
+        """The push ext_fdir times the object's weight at its COM; weight: and its weight too (gravity on the object
+        alone: the eval's world has gravity off for the hand to stand still)."""
         obj_gravity = self._model.body_subtreemass[self._obj_active_bodyid] * 9.8
         if obj_gravity < 0.001:
             logging.error(
                 f"Too small object gravity: {obj_gravity}. Please check the object density."
             )
         extforce = ext_fdir * obj_gravity
+        if weight:
+            extforce = extforce + np.array([0.0, 0.0, -obj_gravity])
         if np.linalg.norm(extforce) < 0.001:
             logging.error(
                 f"Too small external force: {extforce}. Please check the axis in task of scene cfg."
@@ -911,8 +915,10 @@ class MuJoCo_EvalEnv(MuJoCo_BaseEnv):
         debug_render: bool = False,
         debug_view: bool = True,
         hard: bool = False,
+        lift: bool = False,
     ):
         self.hard = hard
+        self.lift = lift  # eval_fc: test the grasp as lifted (no plane under the object, its weight with each push)
         super().__init__(hand_cfg, scene_cfg, sim_cfg, debug_render, debug_view)
         return
 
@@ -932,6 +938,17 @@ class MuJoCo_EvalEnv(MuJoCo_BaseEnv):
             g.condim = 4
         return
 
+    def _hand_normal_force(self) -> float:
+        """The sum of the normal forces [N] of the object's contacts with the hand (not the world's planes)."""
+        total, f6 = 0.0, np.zeros(6)
+        for i in range(self._data.ncon):
+            c = self._data.contact[i]
+            b1, b2 = self._model.geom_bodyid[c.geom1], self._model.geom_bodyid[c.geom2]
+            if self._obj_active_bodyid in (b1, b2) and 0 not in (b1, b2):
+                mujoco.mj_contactForce(self._model, self._data, i, f6)
+                total += abs(float(f6[0]))
+        return total
+
     def eval_fc(
         self,
         ctrl_qpos,
@@ -944,22 +961,45 @@ class MuJoCo_EvalEnv(MuJoCo_BaseEnv):
         ext_fdir_lst = np.array(
             [[1.0, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]
         )
+        # lift (a grasp of an object resting on a plane, Ego kit 18, 2026-12-14): after the squeeze the plane no
+        # longer holds the object up and its weight acts with each push, as once the hand has lifted it; the
+        # displacement is measured from where the squeeze left it. Without this the plane carries the -z push and a
+        # grasp that cannot hold the object's weight passes.
+        planes = []
+        if self.lift:
+            planes = [
+                g
+                for g in range(self._model.ngeom)
+                if (self._model.geom(g).name or "").startswith(self._cfg.plane_prefix)
+                and self._model.geom(g).name.endswith("_collision")
+            ]
+        saved = (self._model.geom_contype[planes].copy(), self._model.geom_conaffinity[planes].copy())
 
         for real_ext_fdir in ext_fdir_lst:
+            self._model.geom_contype[planes], self._model.geom_conaffinity[planes] = saved
             self.reset_qpos(ctrl_qpos[0])
             self.run_trajectory(ctrl_qpos, ctrl_type, ext_fdir)
-            self.set_active_obj_ext_fdir(real_ext_fdir)
+            ref_obj_pose = target_obj_pose
+            if real_ext_fdir[0] > 0:  # first direction: the squeeze's total normal force on the object from the hand
+                self.squeeze_normal_n = self._hand_normal_force()
+            if self.lift:
+                self._model.geom_contype[planes] = 0
+                self._model.geom_conaffinity[planes] = 0
+                ref_obj_pose = np.copy(self.get_active_obj_pose())
+            self.set_active_obj_ext_fdir(real_ext_fdir, weight=self.lift)
             for _ in range(10):
                 self.step_sim(substep=50)
                 curr_obj_pose = self.get_active_obj_pose()
                 delta_trans, delta_rot = np_get_delta_pose(
-                    target_obj_pose, curr_obj_pose
+                    ref_obj_pose, curr_obj_pose
                 )
                 succ_flag = (delta_trans < trans_thre) & (delta_rot < rot_thre)
                 if not succ_flag:
                     break
             if not succ_flag:
                 break
+        self._model.geom_contype[planes], self._model.geom_conaffinity[planes] = saved
+        self._data.qfrc_applied[:] = 0
         return succ_flag, None, None
 
     def eval_move(
