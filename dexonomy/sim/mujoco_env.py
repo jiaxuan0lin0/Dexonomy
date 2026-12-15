@@ -939,12 +939,17 @@ class MuJoCo_EvalEnv(MuJoCo_BaseEnv):
         return
 
     def _hand_normal_force(self) -> float:
-        """The sum of the normal forces [N] of the object's contacts with the hand (not the world's planes)."""
+        """The sum of the normal forces [N] of the object's contacts with the hand (not the world's planes). The
+        object's geoms sit on bodies below the active body (an attached rigid object's "object" body under
+        obj_<name>world), so a geom counts as the object's when its body shares the active body's root."""
+        root = self._model.body_rootid
+        obj_root = root[self._obj_active_bodyid]
         total, f6 = 0.0, np.zeros(6)
         for i in range(self._data.ncon):
             c = self._data.contact[i]
             b1, b2 = self._model.geom_bodyid[c.geom1], self._model.geom_bodyid[c.geom2]
-            if self._obj_active_bodyid in (b1, b2) and 0 not in (b1, b2):
+            on_obj = (root[b1] == obj_root, root[b2] == obj_root)
+            if on_obj[0] != on_obj[1] and 0 not in (b1, b2):
                 mujoco.mj_contactForce(self._model, self._data, i, f6)
                 total += abs(float(f6[0]))
         return total
