@@ -867,6 +867,7 @@ def run_evolve_one(param) -> dict:
             out |= {f"e{e}_{k}": v for k, v in fin.items()}
             out[f"e{e}_chosen_family"] = {"v1": 1, "v2": 2, "evo": 3}[b["family"]]
             out[f"e{e}_palm_deviation"] = b["dev"]
+            out[f"e{e}_chosen_steps"] = b["steps"]
             if e in (0, EVO_EPOCHS):  # the diagnosis at the first and last choice
                 env.reset_qpos(b["qpos"])
                 env.set_obj_margin(cfg["cdist"])
@@ -1063,6 +1064,8 @@ def run_cells_one(param) -> dict:
 
 
 def run(args) -> None:
+    global SPRING_STEP
+    SPRING_STEP = args.spring_steps  # the closing's step cap (forked workers inherit it)
     paths = sorted(str(p) for p in args.init.glob("row_*.npy"))
     if args.rows is not None:
         paths = paths[:args.rows]
@@ -1169,6 +1172,7 @@ def main() -> None:
     p.add_argument("--rows", type=int, default=None)
     p.add_argument("--cells", type=Path, default=None, help="cells mode: the 3 x 3 grid (export_cells.py)")
     p.add_argument("--candidates", type=int, default=CELL_CANDIDATES, help="cells mode: slid-target candidates")
+    p.add_argument("--spring-steps", type=int, default=SPRING_STEP, help="the spring closing's step cap (op/grasp.yaml: 20)")
     p.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     build_init(args) if args.cmd == "init" else run(args)
