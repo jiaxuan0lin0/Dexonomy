@@ -39,6 +39,9 @@ def main() -> None:
     parser.add_argument("--cells", type=Path, required=True)
     parser.add_argument("--training-physics", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--ff-field", choices=("tau_qp", "tau_cells"), default="tau_qp",
+                        help="the feed-forward direction: tau_qp (all-contact QP at the new contacts, scaled to the cells' "
+                             "need) or tau_cells (the least squeeze of the most demanding held cell)")
     args = parser.parse_args()
     if args.output.exists():
         raise FileExistsError(f"{args.output} exists: never overwritten")
@@ -77,7 +80,10 @@ def main() -> None:
         out[k] = np.where(ok.reshape(-1, *([1] * (v.ndim - 1))), v, src[k]).astype(np.float32)
     # the feed-forward: the optimisation's where it holds at least one cell, else the source torque
     ff_optimised = ok & rf["cell_held"].any(1) & (rf["tau_cells_source"] == "min_ff")
-    out["squeeze_joint_torque_nm"] = np.where(ff_optimised[:, None], rf["tau_cells"], src["squeeze_joint_torque_nm"]).astype(np.float32)
+    if args.ff_field == "tau_qp":
+        ff_optimised &= np.abs(rf["tau_qp"]).max(1) > 0
+    out["squeeze_joint_torque_nm"] = np.where(ff_optimised[:, None], rf[args.ff_field],
+                                              src["squeeze_joint_torque_nm"]).astype(np.float32)
     out["dexo_ff_optimised"] = ff_optimised
     q = out["palm_quaternion_object_xyzw"]
     q /= np.linalg.norm(q, axis=1, keepdims=True)
@@ -164,10 +170,15 @@ def main() -> None:
                     "point pair of that link (hand collision geoms of the Sharpa hi-fi hand vs the object's convex pieces), "
                     "the point on the object surface (object frame, scaled), the normal out of the object towards the hand; "
                     "dexo_contact_dist_m its signed distance (-1: a source entry of a dexo_success False row).",
-        "squeeze": "squeeze_joint_torque_nm: the feed-forward direction of the same optimisation, the least squeeze (sum of "
-                   "(tau_j / E_j)^2) that holds the object in its most demanding held 3 x 3 cell (dexo_ff_cell), clamped to E_j "
-                   "(dexo_ff_optimised True); the source package's upstream torque where dexo_success is False or no cell is "
-                   "held (dexo_ff_optimised False).",
+        "squeeze": ("squeeze_joint_torque_nm: the feed-forward direction of the same optimisation at the stored contact hand, "
+                    + ("Dexonomy's force-closure QP (every contact's normal pressure <= 1, their sum >= 1, net wrench 0) on "
+                       "the grasp's contacts with the training friction (the smallest pair mu, no torsion), J^T f, scaled so "
+                       "its largest |tau_j / E_j| equals that of the least squeeze holding the most demanding held 3 x 3 cell "
+                       "(dexo_ff_cell)" if args.ff_field == "tau_qp" else
+                       "the least squeeze (sum of (tau_j / E_j)^2) that holds the object in its most demanding held 3 x 3 cell "
+                       "(dexo_ff_cell)")
+                    + ", clamped to E_j (dexo_ff_optimised True); the source package's upstream torque where dexo_success is "
+                      "False or no cell is held (dexo_ff_optimised False). The training scales it by a ladder rung."),
         "pose_naming": "hand_qpos_grasp_rad: the optimised contact hand (closes to contact, penetration <= 0.3 mm); "
                        "hand_qpos_pregrasp_rad: every finger opened from it along the source (pregrasp - grasp) offset until "
                        "it is ~1 mm from the object (dexo_pregrasp_open_t, dexo_pregrasp_separation_m).",
@@ -182,7 +193,7 @@ def main() -> None:
                                                                                   ("rule", "gain", "exponent", "r_min", "r_max")},
                              "pad_ke": physics["config"]["pad_ke"], "solver": physics["config"]["solver"]},
                  "dexonomy_commit": commit, "success_rows": int(ok.sum()),
-                 "ff_optimised_rows": int(ff_optimised.sum()),
+                 "ff_optimised_rows": int(ff_optimised.sum()), "ff_field": args.ff_field,
                  "ff_rule": "no held cell or dexo_success False: the source torque",
                  "cell_score_mean_success_rows": float(out["dexo_cell_score"][ok].mean()) if ok.any() else None,
                  "cell_held_rate_success_rows": out["dexo_cell_held"][ok].mean(0).round(4).tolist() if ok.any() else None},
