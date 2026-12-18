@@ -89,9 +89,11 @@ def main() -> None:
     q /= np.linalg.norm(q, axis=1, keepdims=True)
     out["palm_quaternion_object_xyzw"] = (q * np.where(q[:, 3:] < 0, -1.0, 1.0)).astype(np.float32)
 
-    # the union's candidate family per row: 1 v1 (source fingers kept), 2 v2 (Dexonomy-native freedom), 0 not optimised
+    # the candidate family per row: 1 v1 (source fingers kept), 2 v2 (Dexonomy-native freedom), 3 an evolved child,
+    # 0 not optimised
     if "chosen_family" in rf:
-        family = np.where(ok, np.where(rf["chosen_family"] == "v2", 2, 1), 0).astype(np.int8)
+        fam = np.select([rf["chosen_family"] == "v2", rf["chosen_family"] == "evo"], [2, 3], 1)
+        family = np.where(ok, fam, 0).astype(np.int8)
     else:
         family = np.where(ok, 1, 0).astype(np.int8)
     # contact CSR: optimised rows from the refined link slots (ascending link index), others the source entries
@@ -108,7 +110,7 @@ def main() -> None:
             # than the source hand's): its source entries, so contact_link stays complete
             sl = slice(so[r], so[r + 1])
             # (a v2-family row of the union keeps its new contact set: the links actually in contact)
-            keep = ~np.isin(src["contact_link"][sl], slots) & (family[r] != 2)
+            keep = ~np.isin(src["contact_link"][sl], slots) & (family[r] == 1)
             link += src["contact_link"][sl][keep].tolist()
             point += src["contact_point_object_m"][sl][keep].tolist()
             normal += src["contact_normal_object"][sl][keep].tolist()
@@ -187,7 +189,7 @@ def main() -> None:
         "source_package": {"path": str(args.source), "dataset_name": meta.get("dataset_name")},
         "contacts": "contact_*: the hand-object contacts of the stored contact hand (hand_qpos_grasp_rad at the stored palm "
                     "pose), one row per contact link (dexo_family 1: the links in contact within 2 mm plus every source "
-                    "contact link; dexo_family 2: the links in contact within 2 mm, the new contact set; right_thumb_MCP_VL "
+                    "contact link; dexo_family 2 / 3: the links in contact within 2 mm, the new contact set; right_thumb_MCP_VL "
                     "is recorded as right_thumb_MC): the closest hand-object "
                     "point pair of that link (hand collision geoms of the Sharpa hi-fi hand vs the object's convex pieces), "
                     "the point on the object surface (object frame, scaled), the normal out of the object towards the hand; "
@@ -216,7 +218,8 @@ def main() -> None:
                                                                                   ("rule", "gain", "exponent", "r_min", "r_max")},
                              "pad_ke": physics["config"]["pad_ke"], "solver": physics["config"]["solver"]},
                  "dexonomy_commit": commit, "success_rows": int(ok.sum()),
-                 "family_rows": {"v1": int((family == 1).sum()), "v2": int((family == 2).sum())},
+                 "family_rows": {"v1": int((family == 1).sum()), "v2": int((family == 2).sum()),
+                                 "evolved": int((family == 3).sum())},
                  "ff_optimised_rows": int(ff_optimised.sum()), "ff_field": args.ff_field,
                  "ff_rule": "no held cell or dexo_success False: the source torque",
                  "cell_score_mean_success_rows": float(out["dexo_cell_score"][ok].mean()) if ok.any() else None,

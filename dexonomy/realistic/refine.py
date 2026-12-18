@@ -56,7 +56,14 @@ MODES = {
     "cells": {"cdist": 0.0003, "hand_margin": 0.0, "spring": True},  # the 3 x 3 cell objective (run_cells_one)
     "free": {"cdist": 0.0003, "hand_margin": 0.0, "spring": True},  # v2: the cell objective with free palm / contacts
     "union": {"cdist": 0.0003, "hand_margin": 0.0, "spring": True},  # v1's and v2's candidates, one objective
+    "evolve": {"cdist": 0.0003, "hand_margin": 0.0, "spring": True},  # the union, then epochs around the top-k
 }
+EVO_EPOCHS = 2  # evolve: epochs after the union round (user 12-18: the union is epoch 1, then epochs 2 and 3)
+EVO_TOPK, EVO_CHILDREN = 4, 8  # evolve: parents per epoch and children per parent
+EVO_PALM = (0.015, 15.0)  # evolve: epoch-1 palm offset (m, deg), times EVO_SHRINK per epoch
+EVO_SLIDE = 0.020  # evolve: epoch-1 contact-target slide (m), times EVO_SHRINK per epoch
+EVO_SHRINK = 0.6
+EVO_REPORT = (0, 1, 2)  # evolve: rounds whose best candidate is written out (prefix e<round>_; round 0 = the union)
 MIN_CONTACT_FINGERS = 2  # v2 candidates: at least two fingers in contact (P3's acceptance rejects fewer)
 SPRING_STEP, SPRING_SUBSTEP = 20, 10  # op/grasp.yaml
 CONTACT_THRE = 0.002  # op/grasp.yaml filter.contact.thre
@@ -275,6 +282,8 @@ def run_one(param) -> dict:
         return run_free_one(param)
     if mode == "union":
         return run_union_one(param)
+    if mode == "evolve":
+        return run_evolve_one(param)
     t0 = time.time()
     try:
         g = np.load(path, allow_pickle=True).item()
@@ -646,12 +655,13 @@ def cells_candidates(env, info, g: dict, cells, masses, com, n_candidates: int) 
         env.reset_qpos(g["grasp_qpos"][0].astype(np.float64))
         env.set_obj_margin(cfg["cdist"])
         radius = 0.0 if k < 2 else CELL_RADII_M[(k - 2) % len(CELL_RADII_M)]
+        steps = 0
         if k >= 1:
             targets = g["obj_cpn_w"] if k == 1 else perturb_targets(env, info, g["obj_cpn_w"], radius, rng)
-            spring_to(env, g, targets, "realistic")
+            steps = spring_to(env, g, targets, "realistic")
         f = pose_filters(env, info, g, "realistic")
         ok = f["limit_ok"] and f["collision_ok"] and f["contact_ok"]
-        ev = {"family": "v1", "k": k, "radius": radius, "ok": ok, "qpos": f["qpos"], "filters": f}
+        ev = {"family": "v1", "k": k, "radius": radius, "ok": ok, "qpos": f["qpos"], "filters": f, "steps": steps}
         if ok:
             cs = sc.contact_set(env, info, sc.raw_contacts(env, info, CONTACT_THRE))
             ev |= cell_program(cs, com, cells, masses)
@@ -698,18 +708,177 @@ def free_candidates(env, info, g: dict, cells, masses, com, n_candidates: int, m
             targets = obj_cpn_w[use]
             if k >= 2:
                 targets = slide_finger_targets(env, info, targets, groups[use], radius, rng)
-            spring_to(env, {"hand_cbody": [cbody[j] for j in use]}, targets, "realistic", hand_cpn_b[use])
+            steps = spring_to(env, {"hand_cbody": [cbody[j] for j in use]}, targets, "realistic", hand_cpn_b[use])
+        else:
+            steps = 0
         f = pose_filters(env, info, g, "realistic")
         ok = f["limit_ok"] and f["collision_ok"] and f["contact_ok"]
         if ok and min_fingers:
             ok = contact_fingers(env, info) >= min_fingers
         ev = {"family": "v2", "k": k, "radius": radius, "palm": palm, "extra": extra, "backoff": backoff, "ok": ok,
-              "qpos": f["qpos"], "filters": f}
+              "qpos": f["qpos"], "filters": f, "steps": steps}
         if ok:
             cs = sc.contact_set(env, info, sc.raw_contacts(env, info, CONTACT_THRE))
             ev |= cell_program(cs, com, cells, masses)
         evals.append(ev)
     return evals
+
+
+DIAG_CLASSES = ("held", "unbalanced", "torsion", "torque_bound", "friction", "torque_and_friction", "placement")
+
+
+def diagnose_cells(cs, com: np.ndarray, cells: list[dict], masses: list[float], alpha: np.ndarray) -> dict:
+    """Why a cell fails (alpha < 1) at a pose, with the torsion levers at r_min (as the iteration starts): the contact
+    set cannot balance a load direction at all ('unbalanced'); else the first relaxation that holds it: pad torsion levers
+    at r_max ('torsion'), joint torque bounds x100 ('torque_bound'), friction x2 ('friction'), both ('torque_and_friction');
+    none ('placement': the contacts' positions and normals). Returns per cell the class index and the relaxed alphas."""
+    n = len(cells)
+    cls = np.zeros(n, np.int8)
+    rel = np.full((n, 4), np.nan)  # torsion r_max, E x100, mu x2, E x100 + mu x2
+    if len(cs) == 0:
+        cls[alpha < 1.0] = 1
+        return {"class": cls, "relaxed_alpha": rel}
+    base = RobustGraspModel(cs, com)
+    if not base.ok_directions.all():
+        cls[alpha < 1.0] = 1
+        return {"class": cls, "relaxed_alpha": rel}
+    lev_max = np.where(base.torsion, phy.TORSION_MAX, 0.0)
+    m_t = RobustGraspModel(cs, com, levers=lev_max)
+    m_e = RobustGraspModel(cs, com, effort=100.0 * phy.EFFORT_BOUND_NM)
+    al = lambda r: r.alpha if r.feasible else 0.0  # noqa: E731
+    for i, c in enumerate(cells):  # the nine cells (a fixed grid)
+        if alpha[i] >= 1.0:
+            continue
+        m, gf = masses[c["mass_bin"]], c["g_mid"]
+        rel[i] = [al(m_t.max_load(m, gf, np.broadcast_to(lev_max, (7, len(cs))))), al(m_e.max_load(m, gf)),
+                  al(base.max_load(m, 2 * gf)), al(m_e.max_load(m, 2 * gf))]
+        hit = np.flatnonzero(rel[i] >= 1.0)
+        cls[i] = 2 + int(hit[0]) if len(hit) else 6
+    return {"class": cls, "relaxed_alpha": rel}
+
+
+def contact_springs_at(env, info, qpos: np.ndarray) -> tuple[list, np.ndarray, np.ndarray, np.ndarray]:
+    """Spring attachments of a pose's actual contacts (within CONTACT_THRE): per link its closest hand-object pair; the
+    hand points in their body frames, the object points (and normals) in the world, the links' fingers."""
+    env.reset_qpos(qpos)
+    best = {}
+    for c in sc.raw_contacts(env, info, CONTACT_THRE):  # the pose's contact rows
+        if c["link"] not in best or c["dist"] < best[c["link"]]["dist"]:
+            best[c["link"]] = c
+    cbody = list(best)
+    if not cbody:
+        return [], np.zeros((0, 6)), np.zeros((0, 6)), np.zeros(0, int)
+    hand_w = np.array([np.concatenate([c["hand_point"], c["normal"]]) for c in best.values()])
+    obj_w = np.array([np.concatenate([c["obj_point"], c["normal"]]) for c in best.values()])
+    return cbody, env.transform_cpn_w2b(cbody, hand_w), obj_w, np.array([phy.finger_of_link(ln) for ln in cbody])
+
+
+def evolve_children(env, info, g: dict, parent: dict, n: int, palm: tuple, slide: float, rng, cells, masses, com,
+                    epoch: int) -> list[dict]:
+    """Children of a candidate: its hand opened by the source pregrasp offset (no contact), its palm moved by up to
+    ``palm``, the springs to its own contacts slid together per finger by up to ``slide``; v2 filters (no required set,
+    at least MIN_CONTACT_FINGERS fingers)."""
+    cfg = MODES["realistic"]
+    g_free = g | {"required_cbody": []}
+    cbody, hb, ow, groups = contact_springs_at(env, info, parent["qpos"])
+    if not cbody:
+        return []
+    lo, hi = info.joint_range[:, 0], info.joint_range[:, 1]
+    opening = g["hand_pregrasp_source"] - g["hand_grasp_source"]
+    out = []
+    for _ in range(n):  # a few children per parent
+        q = parent["qpos"].copy()
+        q[7:] = np.clip(q[7:] + opening, lo, hi)
+        q = perturb_palm(q, *palm, rng)
+        env.reset_qpos(q)  # the mocap (loose weld) at the start pose, as gen_grasp
+        env.set_obj_margin(cfg["cdist"])
+        targets = slide_finger_targets(env, info, ow, groups, slide, rng)
+        steps = spring_to(env, {"hand_cbody": cbody}, targets, "realistic", hb)
+        f = pose_filters(env, info, g_free, "realistic")
+        ok = f["limit_ok"] and f["collision_ok"] and f["contact_ok"] and contact_fingers(env, info) >= MIN_CONTACT_FINGERS
+        ev = {"family": "evo", "k": -epoch, "radius": slide, "ok": ok, "qpos": f["qpos"], "filters": f, "steps": steps}
+        if ok:
+            cs = sc.contact_set(env, info, sc.raw_contacts(env, info, CONTACT_THRE))
+            ev |= cell_program(cs, com, cells, masses)
+        out.append(ev)
+    return out
+
+
+def run_evolve_one(param) -> dict:
+    """The union round (epoch 0) and EVO_EPOCHS epochs (user 12-18): each re-centres on the current top EVO_TOPK
+    candidates (union key: score, smaller palm deviation, margin) with EVO_CHILDREN children each (new open starts,
+    palm offsets and contact-target slides around them, Dexonomy spring closing), the radii x EVO_SHRINK per epoch;
+    the incumbent stays in the pool, so the model score never falls. Outputs: the best of epochs EVO_REPORT (prefix
+    e<epoch>_), per-epoch best scores and CPU seconds, the union candidates' records (saturation, spring steps), and
+    the failing cells' diagnosis at the epoch-0 and last-epoch choices."""
+    path, mode, cells, cell_masses, (n_v1, n_v2) = param
+    t0 = time.time()
+    try:
+        g = np.load(path, allow_pickle=True).item()
+        cfg = MODES["realistic"]
+        env = sc.opt_env(g["obj_xml"], cfg["cdist"], cfg["hand_margin"])
+        info = sc.HandInfo(env._model)
+        com = np.asarray(g["ext_center"], np.float64)
+        masses = cell_masses[g["object_key"]]
+        q_src = g["grasp_qpos"][0].astype(np.float64)
+        rng = np.random.default_rng(5000 + int(g["row"]))
+        pool = cells_candidates(env, info, g, cells, masses, com, n_v1)
+        pool += free_candidates(env, info, g, cells, masses, com, n_v2, MIN_CONTACT_FINGERS)
+        union = list(pool)
+        key = lambda e: (round(e["score"], 6), -e["dev"], e["margin"])  # noqa: E731
+        for e in pool:
+            e["dev"] = pose_deviation(e["qpos"], q_src)
+        valid = lambda: [e for e in pool if e["ok"]]  # noqa: E731
+        best = {0: max(valid(), key=key) if valid() else pool[0]}
+        seconds = [time.time() - t0]
+        for ep in range(1, EVO_EPOCHS + 1):  # a few epochs
+            t1 = time.time()
+            shrink = EVO_SHRINK ** (ep - 1)
+            parents = sorted(valid(), key=key, reverse=True)[:EVO_TOPK]
+            for par in parents:  # the top-k
+                kids = evolve_children(env, info, g, par, EVO_CHILDREN, (EVO_PALM[0] * shrink, EVO_PALM[1] * shrink),
+                                       EVO_SLIDE * shrink, rng, cells, masses, com, ep)
+                for kid in kids:
+                    kid["dev"] = pose_deviation(kid["qpos"], q_src)
+                pool += kids
+            best[ep] = max(valid(), key=key) if valid() else pool[0]
+            seconds.append(time.time() - t1)
+        out = {"row": g["row"], "ok": True, "mode": "evolve",
+               "epoch_best_score": np.array([best[e].get("score", 0.0) for e in range(EVO_EPOCHS + 1)]),
+               "epoch_best_margin": np.array([best[e].get("margin", 0.0) for e in range(EVO_EPOCHS + 1)]),
+               "epoch_seconds": np.array(seconds), "pool_size": len(pool),
+               "cand_family": np.array([e["family"] == "v2" for e in union]),
+               "cand_ok": np.array([e["ok"] for e in union]),
+               "cand_score": np.array([e.get("score", np.nan) for e in union]),
+               "cand_margin": np.array([e.get("margin", np.nan) for e in union]),
+               "cand_dev": np.array([e["dev"] for e in union]),
+               "cand_steps": np.array([e["steps"] for e in union]),
+               "cand_held": np.array([e.get("held", np.zeros(len(cells), bool)) for e in union]),
+               "evo_steps": np.array([e["steps"] for e in pool[len(union):]] + [-1] * (EVO_EPOCHS * EVO_TOPK * EVO_CHILDREN
+                                                                                        - (len(pool) - len(union)))),
+               "evo_ok": np.array([e["ok"] for e in pool[len(union):]] + [False] * (EVO_EPOCHS * EVO_TOPK * EVO_CHILDREN
+                                                                                    - (len(pool) - len(union)))),
+               "init_ok": bool(union[0]["ok"]), "init_cell_score": union[0].get("score", np.nan),
+               "init_self_penetration_m": max(0.0, -union[0]["filters"]["min_hh_dist_m"]),
+               "missing_links": len(g["missing_links"]), "shard_links": ";".join(g["shard_links"])}
+        for e in EVO_REPORT:  # the reported epochs
+            b = best[e]
+            fin = finish_choice(env, info, g, b, cells, masses, com)
+            out |= {f"e{e}_{k}": v for k, v in fin.items()}
+            out[f"e{e}_chosen_family"] = {"v1": 1, "v2": 2, "evo": 3}[b["family"]]
+            out[f"e{e}_palm_deviation"] = b["dev"]
+            if e in (0, EVO_EPOCHS):  # the diagnosis at the first and last choice
+                env.reset_qpos(b["qpos"])
+                env.set_obj_margin(cfg["cdist"])
+                cs = sc.contact_set(env, info, sc.raw_contacts(env, info, CONTACT_THRE))
+                d = diagnose_cells(cs, com, cells, masses, fin["cell_alpha"])
+                out[f"e{e}_diag_class"], out[f"e{e}_diag_relaxed_alpha"] = d["class"], d["relaxed_alpha"]
+                out[f"e{e}_n_contacts"], out[f"e{e}_n_fingers"] = len(cs), contact_fingers(env, info)
+        out["seconds"] = time.time() - t0
+        return out
+    except Exception:  # one grasp's failure is recorded, the batch continues
+        return {"row": int(Path(path).stem.split("_")[1]), "ok": False, "error": traceback.format_exc(),
+                "seconds": time.time() - t0}
 
 
 def run_union_one(param) -> dict:
@@ -898,12 +1067,13 @@ def run(args) -> None:
     if args.rows is not None:
         paths = paths[:args.rows]
     t0 = time.time()
-    if args.mode in ("cells", "free", "union"):
+    if args.mode in ("cells", "free", "union", "evolve"):
         if args.cells is None:
             raise ValueError("--mode cells / free needs --cells (export_cells.py's grid)")
         grid = json.loads(args.cells.read_text())
         cell_masses = {Path(f).stem: o["mass_mid_kg"] for f, o in grid["objects"].items()}
-        n_cand = {"cells": args.candidates, "free": FREE_CANDIDATES, "union": (CELL_CANDIDATES, FREE_CANDIDATES)}[args.mode]
+        n_cand = {"cells": args.candidates, "free": FREE_CANDIDATES, "union": (CELL_CANDIDATES, FREE_CANDIDATES),
+                  "evolve": (CELL_CANDIDATES, FREE_CANDIDATES)}[args.mode]
         params = [(p, args.mode, grid["cells"], cell_masses, n_cand) for p in paths]
     else:
         params = [(p, args.mode) for p in paths]
