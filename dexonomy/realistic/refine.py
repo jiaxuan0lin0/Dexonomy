@@ -54,6 +54,7 @@ MODES = {
     "realistic": {"cdist": 0.0003, "hand_margin": 0.0, "spring": True},
     "qp_only": {"cdist": 0.0003, "hand_margin": 0.0, "spring": False},
     "cells": {"cdist": 0.0003, "hand_margin": 0.0, "spring": True},  # the 3 x 3 cell objective (run_cells_one)
+    "free": {"cdist": 0.0003, "hand_margin": 0.0, "spring": True},  # v2: the cell objective with free palm / contacts
 }
 SPRING_STEP, SPRING_SUBSTEP = 20, 10  # op/grasp.yaml
 CONTACT_THRE = 0.002  # op/grasp.yaml filter.contact.thre
@@ -62,6 +63,11 @@ REAL_PEN_TOL = 0.0003  # realistic: hand-object penetration tolerance (the load 
 REAL_LIMIT_TOL = 0.02  # realistic: joint-limit tolerance [rad] before the output is clamped
 CELL_RADII_M = (0.003, 0.006, 0.010)  # cells: how far a contact target may slide along the surface
 CELL_CANDIDATES = 24  # cells: slid-target candidates per grasp (plus the init pose and its own targets)
+FREE_SLIDES_M = (0.005, 0.010, 0.020, 0.030, 0.050)  # free: a finger's contact targets slid together by up to these
+FREE_PALM = ((0.0, 0.0), (0.005, 5.0), (0.015, 15.0), (0.030, 30.0))  # free: palm start offsets (m, deg) up to
+FREE_CANDIDATES = 80  # free: target set x slide x palm candidates per grasp (plus the source grasp and plain closing)
+FREE_BACKOFF_M = 0.005  # free: every other candidate starts with the palm backed off this far from the object
+EXTRA_SEARCH = 0.04  # init: a non-contact finger's alternative target, its DP's closest object point within 40 mm
 
 
 # ------------------------------------------------------------------------------------------------------------- init
@@ -71,7 +77,7 @@ def build_init(args) -> None:
     with np.load(args.shard, allow_pickle=False) as npz:
         data = {k: np.asarray(npz[k]) for k in ("palm_position_object_m", "palm_quaternion_object_xyzw",
                                                  "hand_qpos_grasp_rad", "hand_qpos_pregrasp_rad", "contact_offset",
-                                                 "contact_link", "joint_names")}
+                                                 "contact_link", "contact_point_object_m", "joint_names")}
     if tuple(str(n) for n in data["joint_names"]) != phy.JOINT_NAMES:
         raise ValueError("joint order")
     links = json.loads((args.shard.parent / "meta.json").read_text())["contact_links"]
@@ -114,6 +120,12 @@ def build_init(args) -> None:
         required = [[ln for ln in links if phy.finger_of_link(ln) == f] for f in ref_fingers if f >= 0]
         if -1 in ref_fingers:
             required.append([ln for ln in links if phy.finger_of_link(ln) == -1])
+        far = sc.raw_contacts(env, info, EXTRA_SEARCH)
+        extra = {}
+        for c in far:  # an alternative target per finger that did not touch: its DP's closest object point
+            f = phy.finger_of_link(c["link"])
+            if f >= 0 and f not in ref_fingers and c["link"].endswith("_DP") and (f not in extra or c["dist"] < extra[f]["dist"]):
+                extra[f] = c
         o = index["objects"][cell]
         with np.load(args.objects / o["file"], allow_pickle=False) as od:
             com = np.asarray(od["com_m"], np.float64)
@@ -126,12 +138,18 @@ def build_init(args) -> None:
             "hand_cpn_w": np.array([np.concatenate([best[ln]["hand_point"], best[ln]["normal"]]) for ln in cbody]).reshape(-1, 6),
             "obj_cpn_w": np.array([np.concatenate([best[ln]["obj_point"], best[ln]["normal"]]) for ln in cbody]).reshape(-1, 6),
             "init_link_dist_m": np.array([best[ln]["dist"] for ln in cbody]),
+            "extra_cbody": [c["link"] for c in extra.values()],
+            "extra_hand_cpn_w": np.array([np.concatenate([c["hand_point"], c["normal"]]) for c in extra.values()]).reshape(-1, 6),
+            "extra_obj_cpn_w": np.array([np.concatenate([c["obj_point"], c["normal"]]) for c in extra.values()]).reshape(-1, 6),
             "shard_links": shard_links, "missing_links": [ln for ln in shard_links if ln not in best],
             "required_cbody": required,
             "ext_center": com, "ext_wrench": np.zeros(6),
             "hand_grasp_source": data["hand_qpos_grasp_rad"][r].astype(np.float64),
             "hand_pregrasp_source": data["hand_qpos_pregrasp_rad"][r].astype(np.float64),
             "link_index": {ln: links.index(ln) for ln in links},
+            "source_points_by_finger": {f: data["contact_point_object_m"][off[r]:off[r + 1]][
+                np.array([phy.finger_of_link(links[i]) == f for i in data["contact_link"][off[r]:off[r + 1]]])
+            ].astype(np.float64) for f in ref_fingers},
             "mass_nominal_kg": m_nom, "mass_max_kg": m_max, "n_evo": np.zeros(1, np.float32)})
     print(f"[init] {len(rows)} init files in {args.output}")
 
@@ -159,7 +177,7 @@ def realistic_program(env, info, com, m_nom, m_max) -> dict:
     con = [c for c in sc.raw_contacts(env, info, CONTACT_THRE)]
     cs = sc.contact_set(env, info, con)
     model = RobustGraspModel(cs, com)
-    out = {"n_contacts": len(cs), "contact_links": sorted(set(cs.link)),
+    out = {"n_contacts": len(cs), "contact_links": ";".join(sorted(set(cs.link))),
            "contact_surface_counts": np.bincount(cs.surface, minlength=3)[:3] if len(cs) else np.zeros(3, np.int64),
            "balanced_directions": int(model.ok_directions.sum() if len(cs) else 0)}
     for tag, mass, fric in (("A", m_nom, 1.0), ("N", m_max, 1.0), ("B", m_max, 0.5)):
@@ -184,12 +202,14 @@ def realistic_program(env, info, com, m_nom, m_max) -> dict:
     return out
 
 
-def spring_to(env, g: dict, obj_cpn_w: np.ndarray, mode: str) -> int:
-    """gen_grasp.py's contact springs: the hand's contact points pulled to the object points ``obj_cpn_w``."""
+def spring_to(env, g: dict, obj_cpn_w: np.ndarray, mode: str, hand_cpn_b: np.ndarray | None = None) -> int:
+    """gen_grasp.py's contact springs: the hand's contact points pulled to the object points ``obj_cpn_w`` (the hand
+    points in their body frames: from ``g`` at the current pose unless given)."""
     steps = 0
     if len(g["hand_cbody"]) == 0:
         return steps
-    hand_cpn_b = env.transform_cpn_w2b(g["hand_cbody"], g["hand_cpn_w"])
+    if hand_cpn_b is None:
+        hand_cpn_b = env.transform_cpn_w2b(g["hand_cbody"], g["hand_cpn_w"])
     prev = None
     for ii in range(SPRING_STEP):  # gen_grasp.py's loop
         diff = env.apply_contact_forces(g["hand_cbody"], hand_cpn_b, obj_cpn_w)
@@ -249,6 +269,8 @@ def run_one(param) -> dict:
     path, mode = param[:2]
     if mode == "cells":
         return run_cells_one(param)
+    if mode == "free":
+        return run_free_one(param)
     t0 = time.time()
     try:
         g = np.load(path, allow_pickle=True).item()
@@ -451,10 +473,26 @@ def pregrasp(env, info, qpos: np.ndarray, g: dict) -> tuple[np.ndarray, np.ndarr
         t_out[f] = t if (t == 0 or directions[di] is not generic) else -t
     hand = np.clip(hand, lo_lim, hi_lim)
     env.reset_qpos(np.concatenate([qpos[:7], hand]))
-    sep = finger_separations(env, info)
     self_pen = self_penetration(env)
+    while self_pen > REAL_SELF_PEN_TOL:  # fingers opened alone may meet each other: close back the finger that helps most
+        trials = []
+        for f, joints in enumerate(FINGER_JOINTS):  # five fingers
+            if np.any(hand[joints] != base[joints]):
+                trial = hand.copy()
+                trial[joints] = base[joints]
+                env.reset_qpos(np.concatenate([qpos[:7], trial]))
+                trials.append((self_penetration(env), f, trial))
+        if not trials:
+            break
+        self_pen, f, hand = min(trials, key=lambda x: x[0])
+        t_out[f] = 0.0
+    env.reset_qpos(np.concatenate([qpos[:7], hand]))
+    sep = finger_separations(env, info)
     env.reset_qpos(qpos)
     return hand, t_out, sep, self_pen
+
+
+LINK_ALIAS = {"right_thumb_MCP_VL": "right_thumb_MC"}  # hi-fi body without a slot in the package's contact_links: its parent
 
 
 def contact_slots(env, info, g: dict) -> dict:
@@ -463,15 +501,201 @@ def contact_slots(env, info, g: dict) -> dict:
     L = len(g["link_index"])
     used = np.zeros(L, bool)
     point, normal, dist = np.zeros((L, 3)), np.zeros((L, 3)), np.full(L, INIT_SEARCH)
+    wanted = {LINK_ALIAS.get(ln, ln) for ln in g["shard_links"]} & set(g["link_index"])
     best = {}
     for c in sc.raw_contacts(env, info, INIT_SEARCH):  # the hand-object pairs within the search radius
-        if c["link"] in g["shard_links"] and (c["link"] not in best or c["dist"] < best[c["link"]]["dist"]):
-            best[c["link"]] = c
-    for ln, c in best.items():  # the source grasp's contact links
+        ln = LINK_ALIAS.get(c["link"], c["link"])
+        if ln in wanted and (ln not in best or c["dist"] < best[ln]["dist"]):
+            best[ln] = c
+    for ln, c in best.items():  # the wanted contact links
         k = g["link_index"][ln]
         used[k], point[k], normal[k], dist[k] = True, c["obj_point"], -c["normal"], c["dist"]
     return {"contact_slot_used": used, "contact_slot_point_m": point, "contact_slot_normal_out": normal,
-            "contact_slot_dist_m": dist, "contact_links_missing": len(g["shard_links"]) - len(best)}
+            "contact_slot_dist_m": dist, "contact_links_missing": len(wanted) - len(best)}
+
+
+def quat_mul_wxyz(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    w1, x1, y1, z1 = a
+    w2, x2, y2, z2 = b
+    return np.array([w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2, w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
+                     w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2, w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2])
+
+
+def perturb_palm(qpos: np.ndarray, trans: float, rot_deg: float, rng: np.random.Generator) -> np.ndarray:
+    """The palm moved by a random translation (uniform in a ball of radius ``trans``) and a random rotation (axis
+    uniform, angle uniform up to ``rot_deg``) about its own origin; the fingers as they are."""
+    q = qpos.copy()
+    if trans <= 0 and rot_deg <= 0:
+        return q
+    v = rng.normal(size=3)
+    q[:3] += trans * rng.uniform() ** (1 / 3) * v / np.linalg.norm(v)
+    axis = rng.normal(size=3)
+    axis /= np.linalg.norm(axis)
+    ang = np.radians(rot_deg) * rng.uniform()
+    dq = np.concatenate([[np.cos(ang / 2)], np.sin(ang / 2) * axis])
+    q[3:7] = quat_mul_wxyz(dq, q[3:7] / np.linalg.norm(q[3:7]))
+    return q
+
+
+def slide_finger_targets(env, info, obj_cpn_w: np.ndarray, groups: np.ndarray, radius: float,
+                         rng: np.random.Generator) -> np.ndarray:
+    """Each finger's contact targets slid together along the object surface: one random offset (uniform in a ball of
+    radius ``radius``) per finger, its tangential part at each target, projected back onto the surface by a ray along
+    the target's normal (from outside by max(15 mm, radius)); a target whose projection fails keeps its place."""
+    out = obj_cpn_w.copy()
+    offsets = {}
+    for f in np.unique(groups):  # the grasp's few fingers
+        v = rng.normal(size=3)
+        offsets[f] = radius * rng.uniform() ** (1 / 3) * v / np.linalg.norm(v)
+    back = max(0.015, radius)
+    for k, (p, n) in enumerate(zip(obj_cpn_w[:, :3], obj_cpn_w[:, 3:])):  # the grasp's few contact targets
+        n = n / np.linalg.norm(n)
+        frame = contact_frames_one(n)
+        off = offsets[groups[k]]
+        target = p + off - (off @ n) * n
+        hits = []
+        for du, dv in ((0.0, 0.0), (7e-4, 0.0), (0.0, 7e-4)):  # the point and two neighbours for the normal
+            start = target + du * frame[:, 1] + dv * frame[:, 2] - back * n
+            dist = surface_point(env, info, start, n.copy())
+            hits.append(None if dist < 0 else start + dist * n)
+        if any(h is None for h in hits) or np.linalg.norm(hits[0] - p) > 2 * radius + 3e-3:
+            continue
+        normal = np.cross(hits[1] - hits[0], hits[2] - hits[0])
+        if np.linalg.norm(normal) < 1e-12:
+            continue
+        normal /= np.linalg.norm(normal)
+        out[k, :3], out[k, 3:] = hits[0], normal if normal @ n > 0 else -normal
+    return out
+
+
+def finger_changes(env, info, g: dict) -> dict:
+    """Information on how far the grasp moved: the fingers in contact (within CONTACT_THRE; palm = -1) against the source
+    grasp's, and for every source finger still touching the distance from its nearest contact to its source contacts."""
+    con = sc.raw_contacts(env, info, CONTACT_THRE)
+    now = {phy.finger_of_link(c["link"]) for c in con}
+    src = set(g["source_points_by_finger"])
+    dev = []
+    for f in sorted(src & now):  # the source fingers still touching
+        pts = np.array([c["obj_point"] for c in con if phy.finger_of_link(c["link"]) == f])
+        ref = g["source_points_by_finger"][f]
+        if len(ref):
+            dev.append(float(np.min(np.linalg.norm(pts[:, None] - ref[None], axis=-1))))
+    return {"fingers_lost": len(src - now), "fingers_added": len(now - src),
+            "finger_set_changed": bool(src != now), "contact_dev_mm_max": 1e3 * max(dev) if dev else np.nan,
+            "contact_dev_mm_mean": 1e3 * float(np.mean(dev)) if dev else np.nan}
+
+
+def contact_link_set(env, info) -> list[str]:
+    """The hand links in contact (within CONTACT_THRE) at the current pose."""
+    return sorted({c["link"] for c in sc.raw_contacts(env, info, CONTACT_THRE)})
+
+
+def finish_choice(env, info, g: dict, best: dict, cells: list[dict], masses: list[float], com: np.ndarray) -> dict:
+    """The chosen candidate's outputs: feed-forward (cells, QP), the contact slots of the links actually in contact,
+    pregrasp, self-penetration, and how far the grasp moved."""
+    cfg = MODES["realistic"]
+    env.reset_qpos(best["qpos"])
+    env.set_obj_margin(cfg["cdist"])
+    cs = sc.contact_set(env, info, sc.raw_contacts(env, info, CONTACT_THRE))
+    if not best["ok"]:
+        best = best | cell_program(cs, com, cells, masses)
+    tau, tau_cell, tau_source = cell_feedforward(cs, com, cells, masses, best)
+    f_best = pose_filters(env, info, g, "realistic")
+    tau_qp, qp_err = qp_feedforward(env, info, f_best["ho"], cs, com, tau)
+    links = contact_link_set(env, info)
+    slots = contact_slots(env, info, g | {"shard_links": links})  # one entry per link in contact
+    moved = finger_changes(env, info, g)
+    pre, pre_t, pre_sep, pre_self_pen = pregrasp(env, info, best["qpos"], g)
+    f = best["filters"]
+    return {**pose_record(best["qpos"]),
+            **{k: f[k] for k in ("limit_ok", "collision_ok", "contact_ok", "min_ho_dist_m", "min_hh_dist_m")},
+            "accepted": bool(best["ok"]), "cell_alpha": best["alpha"], "cell_held": best["held"],
+            "cell_score": best["score"], "cell_margin": best["margin"], "chosen_candidate": best["k"],
+            "chosen_radius_mm": 1e3 * best["radius"], "chosen_palm_level": best.get("palm", 0),
+            "chosen_extra": bool(best.get("extra", False)), "chosen_backoff": bool(best.get("backoff", False)),
+            "tau_cells": tau, "tau_cells_cell": tau_cell, "tau_cells_source": tau_source,
+            "tau_qp": tau_qp, "tau_qp_err": qp_err, "pregrasp_rad": pre, "pregrasp_open_t": pre_t,
+            "pregrasp_separation_m": pre_sep, "pregrasp_self_penetration_m": pre_self_pen,
+            "self_penetration_m": max(0.0, -f["min_hh_dist_m"]), "contact_links": ";".join(links),
+            "links_added": len(set(links) - set(g["shard_links"])),
+            "links_lost": len(set(g["shard_links"]) - set(links)), **moved, **slots}
+
+
+def run_free_one(param) -> dict:
+    """v2, Dexonomy-native freedom (coordinator 12-18): no required contact set (any hand body may touch, at least one
+    contact); every candidate starts WITHOUT contact, as gen_init: the source palm (6-DoF offset within FREE_PALM, every
+    other candidate backed off FREE_BACKOFF_M from the object) with the source pregrasp hand, and gen_grasp's contact
+    springs close the free-joint hand (the loose mocap weld at the start) onto the targets: the source contacts, half the
+    candidates also an alternative target per finger that did not touch (its DP's closest object point), each finger's
+    targets slid together by up to FREE_SLIDES_M. Scored with all actual contacts; no region limit (user 12-18).
+    Candidate 0 is the source grasp itself, 1 the plain closing onto the source targets. Best (score, then margin)."""
+    path, mode, cells, cell_masses, n_candidates = param
+    t0 = time.time()
+    try:
+        g = np.load(path, allow_pickle=True).item()
+        g = g | {"required_cbody": []}  # no required contact set
+        cfg = MODES["realistic"]
+        env = sc.opt_env(g["obj_xml"], cfg["cdist"], cfg["hand_margin"])
+        info = sc.HandInfo(env._model)
+        com = np.asarray(g["ext_center"], np.float64)
+        masses = cell_masses[g["object_key"]]
+        rng = np.random.default_rng(3000 + int(g["row"]))
+        q_grasp = g["grasp_qpos"][0].astype(np.float64)
+        env.reset_qpos(q_grasp)
+        cbody = list(g["hand_cbody"]) + list(g["extra_cbody"])
+        hand_cpn_w = np.concatenate([g["hand_cpn_w"].reshape(-1, 6), g["extra_hand_cpn_w"].reshape(-1, 6)])
+        obj_cpn_w = np.concatenate([g["obj_cpn_w"].reshape(-1, 6), g["extra_obj_cpn_w"].reshape(-1, 6)])
+        hand_cpn_b = env.transform_cpn_w2b(cbody, hand_cpn_w) if cbody else np.zeros((0, 6))
+        groups = np.array([phy.finger_of_link(ln) for ln in cbody])
+        n_own = len(g["hand_cbody"])
+        away = q_grasp[:3] - (g["obj_cpn_w"][:, :3].mean(0) if n_own else com)
+        away = away / max(np.linalg.norm(away), 1e-9)
+        n_sets, n_sl, n_palm = 2, len(FREE_SLIDES_M), len(FREE_PALM)
+        evals = []
+        for k in range(n_candidates + 2):  # 0: the source grasp, 1: plain closing, then set x slide x palm x backoff
+            radius, palm, extra, backoff = 0.0, 0, False, False
+            q = q_grasp.copy()
+            if k >= 1:
+                q[7:] = g["hand_pregrasp_source"]  # the open hand, no contact
+            if k >= 2:
+                i = k - 2
+                radius = FREE_SLIDES_M[i % n_sl]
+                palm = (i // n_sl) % n_palm
+                extra = bool((i // (n_sl * n_palm)) % n_sets) and len(g["extra_cbody"]) > 0
+                backoff = bool(i % 2)
+                q = perturb_palm(q, *FREE_PALM[palm], rng)
+                if backoff:
+                    q[:3] += FREE_BACKOFF_M * away
+            env.reset_qpos(q)  # the mocap (loose weld) at the start pose, as gen_grasp
+            env.set_obj_margin(cfg["cdist"])
+            if k >= 1 and len(cbody):
+                use = np.arange(len(cbody)) if extra else np.arange(n_own)
+                targets = obj_cpn_w[use]
+                if k >= 2:
+                    targets = slide_finger_targets(env, info, targets, groups[use], radius, rng)
+                spring_to(env, {"hand_cbody": [cbody[j] for j in use]}, targets, "realistic", hand_cpn_b[use])
+            f = pose_filters(env, info, g, "realistic")
+            ok = f["limit_ok"] and f["collision_ok"] and f["contact_ok"]
+            ev = {"k": k, "radius": radius, "palm": palm, "extra": extra, "backoff": backoff, "ok": ok, "qpos": f["qpos"],
+                  "filters": f}
+            if ok:
+                cs = sc.contact_set(env, info, sc.raw_contacts(env, info, CONTACT_THRE))
+                ev |= cell_program(cs, com, cells, masses)
+            evals.append(ev)
+        valid = [e for e in evals if e["ok"]]
+        best = max(valid, key=lambda e: (e["score"], e["margin"])) if valid else evals[0]
+        out = {"row": g["row"], "ok": True, "mode": "free", "candidates": len(evals), "candidates_valid": len(valid),
+               "init_ok": bool(evals[0]["ok"]), "init_cell_score": evals[0].get("score", np.nan),
+               "close_ok": bool(evals[1]["ok"]), "close_cell_score": evals[1].get("score", np.nan),
+               "init_self_penetration_m": max(0.0, -evals[0]["filters"]["min_hh_dist_m"]),
+               "missing_links": len(g["missing_links"]), "shard_links": ";".join(g["shard_links"]),
+               "extra_fingers": len(g["extra_cbody"])}
+        out |= finish_choice(env, info, g, best, cells, masses, com)
+        out["seconds"] = time.time() - t0
+        return out
+    except Exception:  # one grasp's failure is recorded, the batch continues
+        return {"row": int(Path(path).stem.split("_")[1]), "ok": False, "error": traceback.format_exc(),
+                "seconds": time.time() - t0}
 
 
 def run_cells_one(param) -> dict:
@@ -542,12 +766,13 @@ def run(args) -> None:
     if args.rows is not None:
         paths = paths[:args.rows]
     t0 = time.time()
-    if args.mode == "cells":
+    if args.mode in ("cells", "free"):
         if args.cells is None:
-            raise ValueError("--mode cells needs --cells (export_cells.py's grid)")
+            raise ValueError("--mode cells / free needs --cells (export_cells.py's grid)")
         grid = json.loads(args.cells.read_text())
         cell_masses = {Path(f).stem: o["mass_mid_kg"] for f, o in grid["objects"].items()}
-        params = [(p, args.mode, grid["cells"], cell_masses, args.candidates) for p in paths]
+        n_cand = args.candidates if args.mode == "cells" else FREE_CANDIDATES
+        params = [(p, args.mode, grid["cells"], cell_masses, n_cand) for p in paths]
     else:
         params = [(p, args.mode) for p in paths]
     with multiprocessing.Pool(args.workers) as pool:
@@ -557,13 +782,11 @@ def run(args) -> None:
         print(f"[run] row {r['row']} failed:\n{r['error']}")
     good = [r for r in res if r["ok"]]
     args.output.mkdir(parents=True, exist_ok=True)
-    keys = [k for k in good[0] if k not in ("ok", "mode", "contact_links")]
+    keys = [k for k in good[0] if k not in ("ok", "mode")]
     arrays = {}
     for k in keys:
         vals = [r[k] for r in good]
         arrays[k] = np.asarray(vals) if not isinstance(vals[0], str) else np.asarray(vals, dtype=str)
-    if "contact_links" in good[0]:
-        arrays["contact_links"] = np.asarray([";".join(r["contact_links"]) for r in good])
     np.savez_compressed(args.output / "refined.npz", **arrays, mode=args.mode, effort_bound=phy.EFFORT_BOUND_NM)
     wall = time.time() - t0
     summary = {"mode": args.mode, "grasps": len(res), "errors": len(bad), "wall_s": round(wall, 1),
@@ -586,6 +809,27 @@ def run(args) -> None:
                                                                        & (arrays["chosen_radius_mm"].round() == r)).sum())
                                                  for r in (3, 6, 10)}},
                     "candidates_valid_mean": float(arrays["candidates_valid"].mean())}
+    if args.mode == "free":
+        moved = arrays["chosen_candidate"] >= 2
+        acc = arrays["accepted"]
+        summary |= {
+            "cell_score_mean": float(arrays["cell_score"].mean()),
+            "cell_held_rate": arrays["cell_held"].mean(0).round(3).tolist(),
+            "candidates_valid_mean": float(arrays["candidates_valid"].mean()),
+            "close_ok": float(arrays["close_ok"].mean()),
+            "close_cell_score_mean_valid": float(np.nanmean(arrays["close_cell_score"])),
+            "chosen": {"source_grasp": int((arrays["chosen_candidate"] == 0).sum()),
+                       "plain_close": int((arrays["chosen_candidate"] == 1).sum()),
+                       **{f"slide_{r * 1e3:g}mm": int((moved & np.isclose(arrays["chosen_radius_mm"], r * 1e3)).sum())
+                          for r in FREE_SLIDES_M},
+                       **{f"palm_{i}": int((moved & (arrays["chosen_palm_level"] == i)).sum()) for i in range(len(FREE_PALM))},
+                       "extra_targets": int((moved & arrays["chosen_extra"]).sum()),
+                       "backoff": int((moved & arrays["chosen_backoff"]).sum())},
+            "rows_finger_set_changed": int(arrays["finger_set_changed"][acc].sum()),
+            "rows_fingers_lost": int((arrays["fingers_lost"][acc] > 0).sum()),
+            "rows_fingers_added": int((arrays["fingers_added"][acc] > 0).sum()),
+            "rows_link_set_changed": int(((arrays["links_added"] + arrays["links_lost"])[acc] > 0).sum()),
+            "contact_dev_mm_max_p50_p90": np.nanpercentile(arrays["contact_dev_mm_max"][acc], (50, 90)).round(2).tolist()}
     for k in ("pad_lever_mm_A", "pad_lever_mm_N", "pad_lever_mm_B", "lever_iters_A", "lever_iters_N", "lever_iters_B"):
         if k in arrays and np.isfinite(arrays[k]).any():
             summary[f"{k}_p10_p50_p90"] = np.nanpercentile(arrays[k], (10, 50, 90)).round(3).tolist()

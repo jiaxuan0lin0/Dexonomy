@@ -99,6 +99,14 @@ def main() -> None:
             point += rf["contact_slot_point_m"][r, slots].tolist()
             normal += rf["contact_slot_normal_out"][r, slots].tolist()
             dist += rf["contact_slot_dist_m"][r, slots].tolist()
+            # a source link with no hand-object pair within 20 mm at the new pose (the hi-fi hand's link sits farther
+            # than the source hand's): its source entries, so contact_link stays complete
+            sl = slice(so[r], so[r + 1])
+            keep = ~np.isin(src["contact_link"][sl], slots)
+            link += src["contact_link"][sl][keep].tolist()
+            point += src["contact_point_object_m"][sl][keep].tolist()
+            normal += src["contact_normal_object"][sl][keep].tolist()
+            dist += [float("nan")] * int(keep.sum())
         else:
             sl = slice(so[r], so[r + 1])
             link += src["contact_link"][sl].tolist()
@@ -169,7 +177,8 @@ def main() -> None:
                     "pose), one row per contact link of the source grasp (its contact semantics): the closest hand-object "
                     "point pair of that link (hand collision geoms of the Sharpa hi-fi hand vs the object's convex pieces), "
                     "the point on the object surface (object frame, scaled), the normal out of the object towards the hand; "
-                    "dexo_contact_dist_m its signed distance (-1: a source entry of a dexo_success False row).",
+                    "dexo_contact_dist_m its signed distance (-1: a source entry: a dexo_success False row, or a source link "
+                    "with no hand-object pair within 20 mm at the new pose).",
         "squeeze": ("squeeze_joint_torque_nm: the feed-forward direction of the same optimisation at the stored contact hand, "
                     + ("Dexonomy's force-closure QP (every contact's normal pressure <= 1, their sum >= 1, net wrench 0) on "
                        "the grasp's contacts with the training friction (the smallest pair mu, no torsion), J^T f, scaled so "
