@@ -89,6 +89,11 @@ def main() -> None:
     q /= np.linalg.norm(q, axis=1, keepdims=True)
     out["palm_quaternion_object_xyzw"] = (q * np.where(q[:, 3:] < 0, -1.0, 1.0)).astype(np.float32)
 
+    # the union's candidate family per row: 1 v1 (source fingers kept), 2 v2 (Dexonomy-native freedom), 0 not optimised
+    if "chosen_family" in rf:
+        family = np.where(ok, np.where(rf["chosen_family"] == "v2", 2, 1), 0).astype(np.int8)
+    else:
+        family = np.where(ok, 1, 0).astype(np.int8)
     # contact CSR: optimised rows from the refined link slots (ascending link index), others the source entries
     offset, link, point, normal, dist = [0], [], [], [], []
     so = src["contact_offset"]
@@ -102,7 +107,8 @@ def main() -> None:
             # a source link with no hand-object pair within 20 mm at the new pose (the hi-fi hand's link sits farther
             # than the source hand's): its source entries, so contact_link stays complete
             sl = slice(so[r], so[r + 1])
-            keep = ~np.isin(src["contact_link"][sl], slots)
+            # (a v2-family row of the union keeps its new contact set: the links actually in contact)
+            keep = ~np.isin(src["contact_link"][sl], slots) & (family[r] != 2)
             link += src["contact_link"][sl][keep].tolist()
             point += src["contact_point_object_m"][sl][keep].tolist()
             normal += src["contact_normal_object"][sl][keep].tolist()
@@ -130,6 +136,12 @@ def main() -> None:
         return v.astype(dtype)
 
     out["dexo_success"] = ok
+    out["dexo_family"] = family
+    for k in ("fingers_lost", "fingers_added"):  # how far the grasp moved (union / free runs)
+        if k in rf:
+            out[f"dexo_{k}"] = stat(rf[k], np.int8)
+    if "contact_dev_mm_max" in rf:
+        out["dexo_contact_dev_mm_max"] = stat(rf["contact_dev_mm_max"], np.float32)
     out["dexo_cell_alpha"] = stat(rf["cell_alpha"], np.float32)
     out["dexo_cell_held"] = ok[:, None] & rf["cell_held"].astype(bool)
     out["dexo_cell_score"] = stat(rf["cell_score"], np.float32)
@@ -174,7 +186,9 @@ def main() -> None:
         "schema_version": 2, "training_target_field": "hand_qpos_grasp_rad",
         "source_package": {"path": str(args.source), "dataset_name": meta.get("dataset_name")},
         "contacts": "contact_*: the hand-object contacts of the stored contact hand (hand_qpos_grasp_rad at the stored palm "
-                    "pose), one row per contact link of the source grasp (its contact semantics): the closest hand-object "
+                    "pose), one row per contact link (dexo_family 1: the links in contact within 2 mm plus every source "
+                    "contact link; dexo_family 2: the links in contact within 2 mm, the new contact set; right_thumb_MCP_VL "
+                    "is recorded as right_thumb_MC): the closest hand-object "
                     "point pair of that link (hand collision geoms of the Sharpa hi-fi hand vs the object's convex pieces), "
                     "the point on the object surface (object frame, scaled), the normal out of the object towards the hand; "
                     "dexo_contact_dist_m its signed distance (-1: a source entry: a dexo_success False row, or a source link "
@@ -202,6 +216,7 @@ def main() -> None:
                                                                                   ("rule", "gain", "exponent", "r_min", "r_max")},
                              "pad_ke": physics["config"]["pad_ke"], "solver": physics["config"]["solver"]},
                  "dexonomy_commit": commit, "success_rows": int(ok.sum()),
+                 "family_rows": {"v1": int((family == 1).sum()), "v2": int((family == 2).sum())},
                  "ff_optimised_rows": int(ff_optimised.sum()), "ff_field": args.ff_field,
                  "ff_rule": "no held cell or dexo_success False: the source torque",
                  "cell_score_mean_success_rows": float(out["dexo_cell_score"][ok].mean()) if ok.any() else None,
