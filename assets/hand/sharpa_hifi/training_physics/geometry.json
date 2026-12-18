@@ -1,0 +1,874 @@
+{
+ "fingers": [
+  "thumb",
+  "index",
+  "middle",
+  "ring",
+  "pinky"
+ ],
+ "shapes": [
+  {
+   "shape": 0,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_000_right_hand_C_MC_gray_002_shell_000",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    0.017376830615103245,
+    -0.011605438869446516,
+    0.06979988999664784
+   ],
+   "n_vertices": 10
+  },
+  {
+   "shape": 1,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_001_right_hand_C_MC_gray_002_shell_001",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    0.016622956635223493,
+    -0.00506647907766617,
+    0.05206116164724032
+   ],
+   "n_vertices": 9
+  },
+  {
+   "shape": 2,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_002_right_hand_C_MC_gray_002_shell_002",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    0.01685087030221309,
+    0.030156461788075312,
+    0.07202639084841524
+   ],
+   "n_vertices": 14
+  },
+  {
+   "shape": 3,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_003_right_hand_C_MC_gray_002_shell_003",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    0.016421738546341658,
+    0.011194625694770366,
+    0.07335767010226846
+   ],
+   "n_vertices": 16
+  },
+  {
+   "shape": 4,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_004_right_hand_C_MC_gray_002_shell_004",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    0.01692024661371341,
+    -0.009120685012581257,
+    0.03775890529728853
+   ],
+   "n_vertices": 13
+  },
+  {
+   "shape": 5,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_005_right_hand_C_MC_gray_002_shell_005",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    0.012619551892081896,
+    -0.002557816902279026,
+    0.03727660245365567
+   ],
+   "n_vertices": 9
+  },
+  {
+   "shape": 6,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_006_right_hand_C_MC_remaining_body_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    -0.0025455372287979117,
+    0.04141893447376788,
+    0.09252847684547305
+   ],
+   "n_vertices": 16
+  },
+  {
+   "shape": 7,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_007_right_hand_C_MC_remaining_body_001",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    -0.01661855387298957,
+    0.03271916670643765,
+    0.06235426437595616
+   ],
+   "n_vertices": 23
+  },
+  {
+   "shape": 8,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_008_right_hand_C_MC_remaining_body_002",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    0.0039753083838149905,
+    0.039666354190558195,
+    0.06675940736507376
+   ],
+   "n_vertices": 24
+  },
+  {
+   "shape": 9,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_009_right_hand_C_MC_remaining_body_003",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    0.003295465208151761,
+    0.0013033980914555928,
+    0.03391192327527439
+   ],
+   "n_vertices": 17
+  },
+  {
+   "shape": 10,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_010_right_hand_C_MC_remaining_body_004",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    -0.012199209980241469,
+    0.012727433117106557,
+    0.01750717793955751
+   ],
+   "n_vertices": 23
+  },
+  {
+   "shape": 11,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_011_right_hand_C_MC_remaining_body_007",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    0.008774797432124615,
+    0.024843447348650766,
+    0.08381108632859062
+   ],
+   "n_vertices": 17
+  },
+  {
+   "shape": 12,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_012_right_hand_C_MC_remaining_body_011",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    -0.017170767988199772,
+    0.010351758829094015,
+    0.07547733398235362
+   ],
+   "n_vertices": 23
+  },
+  {
+   "shape": 13,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_013_right_hand_C_MC_remaining_body_012",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    -0.016796355625908626,
+    -0.0143166018012715,
+    0.06861623749136925
+   ],
+   "n_vertices": 19
+  },
+  {
+   "shape": 14,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_014_right_hand_C_MC_remaining_body_016",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    -0.00213296457342735,
+    0.01921123275807237,
+    0.04992594679488855
+   ],
+   "n_vertices": 34
+  },
+  {
+   "shape": 15,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_015_right_hand_C_MC_remaining_body_017",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    0.010658238382477845,
+    -0.005045884581964596,
+    0.08054055965372495
+   ],
+   "n_vertices": 14
+  },
+  {
+   "shape": 16,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_016_right_hand_C_MC_remaining_body_018",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    -0.001395060836027066,
+    -0.012959881620999012,
+    0.05455558933317661
+   ],
+   "n_vertices": 18
+  },
+  {
+   "shape": 17,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_017_right_hand_C_MC_remaining_body_019",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    -0.0004400106340386521,
+    -0.01781260492733803,
+    0.02264362562666921
+   ],
+   "n_vertices": 34
+  },
+  {
+   "shape": 18,
+   "body": "right_hand_C_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/piece_018_right_hand_C_MC_remaining_body_020",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    -0.00017273438321093896,
+    -0.002609825287280338,
+    0.005416842863269267
+   ],
+   "n_vertices": 35
+  },
+  {
+   "shape": 19,
+   "body": "right_thumb_CMC_VL",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_thumb_CMC_VL/piece_045_right_thumb_CMC_VL_hull_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    -0.00014212059094071975,
+    0.00022445719722392305,
+    -5.2598354938839164e-05
+   ],
+   "n_vertices": 28
+  },
+  {
+   "shape": 20,
+   "body": "right_thumb_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_thumb_CMC_VL/right_thumb_MC/piece_047_right_thumb_MC_hull_000",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    0.035789598943665624,
+    -0.010793845061390825,
+    0.01015656725383665
+   ],
+   "n_vertices": 34
+  },
+  {
+   "shape": 21,
+   "body": "right_thumb_MCP_VL",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_thumb_CMC_VL/right_thumb_MC/right_thumb_MCP_VL/piece_048_right_thumb_MCP_VL_hull_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    -0.001789570026828529,
+    0.00029595147656357807,
+    -5.324974241059459e-05
+   ],
+   "n_vertices": 23
+  },
+  {
+   "shape": 22,
+   "body": "right_thumb_PP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_thumb_CMC_VL/right_thumb_MC/right_thumb_MCP_VL/right_thumb_PP/piece_049_right_thumb_PP_hull_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    0.03922765077121796,
+    -0.00024249451234935673,
+    -0.00046498326945208735
+   ],
+   "n_vertices": 31
+  },
+  {
+   "shape": 23,
+   "body": "right_thumb_PP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_thumb_CMC_VL/right_thumb_MC/right_thumb_MCP_VL/right_thumb_PP/piece_050_right_thumb_PP_hull_000",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    0.02182662085090813,
+    0.0002787946432363355,
+    -0.0004445656339061986
+   ],
+   "n_vertices": 38
+  },
+  {
+   "shape": 24,
+   "body": "right_thumb_DP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_thumb_CMC_VL/right_thumb_MC/right_thumb_MCP_VL/right_thumb_PP/right_thumb_DP/piece_046_right_thumb_DP_hull_000",
+   "class": 1,
+   "cover_finger": 0,
+   "centroid": [
+    0.01642127960338256,
+    -0.004624353507533683,
+    -2.0255605923160945e-05
+   ],
+   "n_vertices": 25
+  },
+  {
+   "shape": 25,
+   "body": "right_thumb_DP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_thumb_CMC_VL/right_thumb_MC/right_thumb_MCP_VL/right_thumb_PP/right_thumb_DP/piece_054_right_thumb_elastomer_elastomer_000",
+   "class": 0,
+   "cover_finger": -1,
+   "centroid": [
+    0.022453209944069397,
+    3.986568044636874e-05,
+    4.018238905735549e-07
+   ],
+   "n_vertices": 25
+  },
+  {
+   "shape": 26,
+   "body": "right_index_MCP_VL",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_index_MCP_VL/piece_020_right_index_MCP_VL_hull_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    -0.0015943010727389039,
+    0.0005780448023553776,
+    -0.00021998584270476918
+   ],
+   "n_vertices": 23
+  },
+  {
+   "shape": 27,
+   "body": "right_index_PP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_index_MCP_VL/right_index_PP/piece_023_right_index_PP_hull_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    0.04647485870454046,
+    0.00030363186400521374,
+    -7.725584038309064e-05
+   ],
+   "n_vertices": 27
+  },
+  {
+   "shape": 28,
+   "body": "right_index_PP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_index_MCP_VL/right_index_PP/piece_024_right_index_PP_hull_000",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    0.0249166391132509,
+    -0.00014607495669385334,
+    -0.0006630840259330237
+   ],
+   "n_vertices": 34
+  },
+  {
+   "shape": 29,
+   "body": "right_index_MP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_index_MCP_VL/right_index_PP/right_index_MP/piece_021_right_index_MP_hull_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    0.031283100549545556,
+    -0.0003255386529619702,
+    0.0009350784433384737
+   ],
+   "n_vertices": 18
+  },
+  {
+   "shape": 30,
+   "body": "right_index_MP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_index_MCP_VL/right_index_PP/right_index_MP/piece_022_right_index_MP_hull_000",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    0.014778140890650155,
+    -0.0015009869821369648,
+    -0.00029445696749131787
+   ],
+   "n_vertices": 22
+  },
+  {
+   "shape": 31,
+   "body": "right_index_DP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_index_MCP_VL/right_index_PP/right_index_MP/right_index_DP/piece_019_right_index_DP_hull_000",
+   "class": 1,
+   "cover_finger": 1,
+   "centroid": [
+    0.01497071042191235,
+    -0.004178494836669416,
+    -0.00035561151336878887
+   ],
+   "n_vertices": 25
+  },
+  {
+   "shape": 32,
+   "body": "right_index_DP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_index_MCP_VL/right_index_PP/right_index_MP/right_index_DP/piece_055_right_index_elastomer_elastomer_000",
+   "class": 0,
+   "cover_finger": -1,
+   "centroid": [
+    0.020367647690529154,
+    0.0008546886965632439,
+    0.00018438187169196376
+   ],
+   "n_vertices": 22
+  },
+  {
+   "shape": 33,
+   "body": "right_middle_MCP_VL",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_middle_MCP_VL/piece_026_right_middle_MCP_VL_hull_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    -0.0015943010727389167,
+    0.0005780448023553776,
+    -0.0002199858427047725
+   ],
+   "n_vertices": 23
+  },
+  {
+   "shape": 34,
+   "body": "right_middle_PP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_middle_MCP_VL/right_middle_PP/piece_029_right_middle_PP_hull_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    0.045813367460612896,
+    0.00022119100860975408,
+    -0.00013114730676601607
+   ],
+   "n_vertices": 27
+  },
+  {
+   "shape": 35,
+   "body": "right_middle_PP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_middle_MCP_VL/right_middle_PP/piece_030_right_middle_PP_hull_000",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    0.023886852322474998,
+    0.00011927140397293603,
+    -0.0008472712874850806
+   ],
+   "n_vertices": 34
+  },
+  {
+   "shape": 36,
+   "body": "right_middle_MP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_middle_MCP_VL/right_middle_PP/right_middle_MP/piece_027_right_middle_MP_hull_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    0.030747226555831744,
+    -0.00020049001977895387,
+    0.00016920690541155636
+   ],
+   "n_vertices": 16
+  },
+  {
+   "shape": 37,
+   "body": "right_middle_MP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_middle_MCP_VL/right_middle_PP/right_middle_MP/piece_028_right_middle_MP_hull_000",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    0.014116630345762902,
+    -0.001554957442832264,
+    -0.00021198642736470157
+   ],
+   "n_vertices": 22
+  },
+  {
+   "shape": 38,
+   "body": "right_middle_DP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_middle_MCP_VL/right_middle_PP/right_middle_MP/right_middle_DP/piece_025_right_middle_DP_hull_000",
+   "class": 1,
+   "cover_finger": 2,
+   "centroid": [
+    0.014970710421912394,
+    -0.004178494836669416,
+    -0.00035561151336878887
+   ],
+   "n_vertices": 25
+  },
+  {
+   "shape": 39,
+   "body": "right_middle_DP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_middle_MCP_VL/right_middle_PP/right_middle_MP/right_middle_DP/piece_051_right_middle_elastomer_elastomer_000",
+   "class": 0,
+   "cover_finger": -1,
+   "centroid": [
+    0.019867647904902717,
+    0.0008546877784696831,
+    0.00038438183334867375
+   ],
+   "n_vertices": 22
+  },
+  {
+   "shape": 40,
+   "body": "right_ring_MCP_VL",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_ring_MCP_VL/piece_040_right_ring_MCP_VL_hull_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    -0.0015943010727389167,
+    0.0005780448023553776,
+    -0.00021998584270477384
+   ],
+   "n_vertices": 23
+  },
+  {
+   "shape": 41,
+   "body": "right_ring_PP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_ring_MCP_VL/right_ring_PP/piece_043_right_ring_PP_hull_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    0.04728571449716885,
+    0.0003826101741719036,
+    -5.588310294249958e-05
+   ],
+   "n_vertices": 27
+  },
+  {
+   "shape": 42,
+   "body": "right_ring_PP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_ring_MCP_VL/right_ring_PP/piece_044_right_ring_PP_hull_000",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    0.025672846802455535,
+    -6.809014388743512e-05,
+    -0.0006458912085851326
+   ],
+   "n_vertices": 34
+  },
+  {
+   "shape": 43,
+   "body": "right_ring_MP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_ring_MCP_VL/right_ring_PP/right_ring_MP/piece_041_right_ring_MP_hull_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    0.032077440772862995,
+    -0.00010815490703166956,
+    -0.0004412413519971511
+   ],
+   "n_vertices": 17
+  },
+  {
+   "shape": 44,
+   "body": "right_ring_MP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_ring_MCP_VL/right_ring_PP/right_ring_MP/piece_042_right_ring_MP_hull_000",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    0.01553563792152669,
+    -0.0014802416024560278,
+    -0.0003733142935247584
+   ],
+   "n_vertices": 22
+  },
+  {
+   "shape": 45,
+   "body": "right_ring_DP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_ring_MCP_VL/right_ring_PP/right_ring_MP/right_ring_DP/piece_039_right_ring_DP_hull_000",
+   "class": 1,
+   "cover_finger": 3,
+   "centroid": [
+    0.014970710421912371,
+    -0.004178494836669416,
+    -0.0003556115133687854
+   ],
+   "n_vertices": 25
+  },
+  {
+   "shape": 46,
+   "body": "right_ring_DP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_ring_MCP_VL/right_ring_PP/right_ring_MP/right_ring_DP/piece_053_right_ring_elastomer_elastomer_000",
+   "class": 0,
+   "cover_finger": -1,
+   "centroid": [
+    0.020867647941816937,
+    0.0008546884531493891,
+    0.00018437946364325728
+   ],
+   "n_vertices": 22
+  },
+  {
+   "shape": 47,
+   "body": "right_pinky_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_pinky_MC/piece_032_right_pinky_MC_hull_000",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    -0.006866527403789488,
+    0.005885527903129433,
+    -0.03609450500119816
+   ],
+   "n_vertices": 22
+  },
+  {
+   "shape": 48,
+   "body": "right_pinky_MC",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_pinky_MC/piece_033_right_pinky_MC_hull_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    0.0126602094434831,
+    0.01032229089429854,
+    -0.030467718311056897
+   ],
+   "n_vertices": 37
+  },
+  {
+   "shape": 49,
+   "body": "right_pinky_MCP_VL",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_pinky_MC/right_pinky_MCP_VL/piece_034_right_pinky_MCP_VL_hull_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    -0.0015943010727388883,
+    0.0005780448023553776,
+    -0.00021998584270477612
+   ],
+   "n_vertices": 23
+  },
+  {
+   "shape": 50,
+   "body": "right_pinky_PP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_pinky_MC/right_pinky_MCP_VL/right_pinky_PP/piece_037_right_pinky_PP_hull_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    0.047546706403847096,
+    0.000575228973671242,
+    0.0003385821177356842
+   ],
+   "n_vertices": 27
+  },
+  {
+   "shape": 51,
+   "body": "right_pinky_PP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_pinky_MC/right_pinky_MCP_VL/right_pinky_PP/piece_038_right_pinky_PP_hull_000",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    0.025248979053953114,
+    -0.00010176033795099048,
+    -0.001040165702921941
+   ],
+   "n_vertices": 34
+  },
+  {
+   "shape": 52,
+   "body": "right_pinky_MP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_pinky_MC/right_pinky_MCP_VL/right_pinky_PP/right_pinky_MP/piece_035_right_pinky_MP_hull_000",
+   "class": 2,
+   "cover_finger": -1,
+   "centroid": [
+    0.03219113643798564,
+    2.7532935039037022e-05,
+    0.0012196047593735953
+   ],
+   "n_vertices": 18
+  },
+  {
+   "shape": 53,
+   "body": "right_pinky_MP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_pinky_MC/right_pinky_MCP_VL/right_pinky_PP/right_pinky_MP/piece_036_right_pinky_MP_hull_000",
+   "class": 1,
+   "cover_finger": -1,
+   "centroid": [
+    0.015805159679571693,
+    -0.0014450036052783782,
+    -9.97059131888173e-06
+   ],
+   "n_vertices": 22
+  },
+  {
+   "shape": 54,
+   "body": "right_pinky_DP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_pinky_MC/right_pinky_MCP_VL/right_pinky_PP/right_pinky_MP/right_pinky_DP/piece_031_right_pinky_DP_hull_000",
+   "class": 1,
+   "cover_finger": 4,
+   "centroid": [
+    0.014970710421912394,
+    -0.004178494836669416,
+    -0.00035561151336878887
+   ],
+   "n_vertices": 25
+  },
+  {
+   "shape": 55,
+   "body": "right_pinky_DP",
+   "label": "/right_sharpa_wave_high_res_MITmode/Geometry/right_hand_C_MC/right_pinky_MC/right_pinky_MCP_VL/right_pinky_PP/right_pinky_MP/right_pinky_DP/piece_052_right_pinky_elastomer_elastomer_000",
+   "class": 0,
+   "cover_finger": -1,
+   "centroid": [
+    0.020867648132314752,
+    0.0008546900617974726,
+    0.0005843818349107557
+   ],
+   "n_vertices": 22
+  }
+ ],
+ "joint_names": [
+  "right_thumb_CMC_FE",
+  "right_thumb_CMC_AA",
+  "right_thumb_MCP_FE",
+  "right_thumb_MCP_AA",
+  "right_thumb_IP",
+  "right_index_MCP_FE",
+  "right_index_MCP_AA",
+  "right_index_PIP",
+  "right_index_DIP",
+  "right_middle_MCP_FE",
+  "right_middle_MCP_AA",
+  "right_middle_PIP",
+  "right_middle_DIP",
+  "right_ring_MCP_FE",
+  "right_ring_MCP_AA",
+  "right_ring_PIP",
+  "right_ring_DIP",
+  "right_pinky_CMC",
+  "right_pinky_MCP_FE",
+  "right_pinky_MCP_AA",
+  "right_pinky_PIP",
+  "right_pinky_DIP"
+ ],
+ "kp": [
+  13.561999320983887,
+  13.375,
+  23.489999771118164,
+  23.639999389648438,
+  1.6230000257492065,
+  4.0169997215271,
+  5.368000030517578,
+  1.6230000257492065,
+  0.6200000047683716,
+  4.0169997215271,
+  5.368000030517578,
+  1.6230000257492065,
+  0.6200000047683716,
+  4.0169997215271,
+  5.368000030517578,
+  1.6230000257492065,
+  0.6200000047683716,
+  1.75,
+  4.0169997215271,
+  5.368000030517578,
+  1.6230000257492065,
+  0.6200000047683716
+ ],
+ "kd": [
+  0.3799999952316284,
+  0.35499998927116394,
+  0.3889999985694885,
+  0.3799999952316284,
+  0.04540000110864639,
+  0.15699999034404755,
+  0.1599999964237213,
+  0.04540000110864639,
+  0.012000000104308128,
+  0.15699999034404755,
+  0.1599999964237213,
+  0.04540000110864639,
+  0.012000000104308128,
+  0.15699999034404755,
+  0.1599999964237213,
+  0.04540000110864639,
+  0.012000000104308128,
+  0.02539999969303608,
+  0.15699999034404755,
+  0.1599999964237213,
+  0.04540000110864639,
+  0.012000000104308128
+ ],
+ "effort_bound": [
+  3.299999952316284,
+  3.299999952316284,
+  1.8639999628067017,
+  1.8639999628067017,
+  0.6380000114440918,
+  1.8639999628067017,
+  1.8639999628067017,
+  0.6380000114440918,
+  0.18936899304389954,
+  1.8639999628067017,
+  1.8639999628067017,
+  0.6380000114440918,
+  0.18936899304389954,
+  1.8639999628067017,
+  1.8639999628067017,
+  0.6380000114440918,
+  0.18936899304389954,
+  0.5285000205039978,
+  1.8639999628067017,
+  1.8639999628067017,
+  0.6380000114440918,
+  0.18936899304389954
+ ],
+ "p3_model_noslip_iterations": 0,
+ "p3_config_equals_p2": false,
+ "p3_vs_p2_mismatch": {
+  "solver": [
+   {
+    "use_mujoco_contacts": false,
+    "solver": "newton",
+    "integrator": "implicitfast",
+    "cone": "elliptic",
+    "impratio": 10.0,
+    "iterations": 50,
+    "ls_iterations": 50,
+    "nconmax": 192,
+    "njmax": 1024,
+    "noslip_iterations": 0
+   },
+   {
+    "use_mujoco_contacts": false,
+    "solver": "newton",
+    "integrator": "implicitfast",
+    "cone": "elliptic",
+    "impratio": 10.0,
+    "iterations": 50,
+    "ls_iterations": 50,
+    "nconmax": 192,
+    "njmax": 1024
+   }
+  ]
+ },
+ "source": {
+  "tree": "fg_newton_p3_20261218",
+  "branch": "port-p3/f60ffb86-producers-20261218",
+  "commit": "f8424fd",
+  "dirty_physics_files": [],
+  "files": [
+   "scripts/functional_grasping/newton_producers/producer_scene.py",
+   "manipulation/physics/newton/pair_friction.py (coverage maps)"
+  ]
+ }
+}
