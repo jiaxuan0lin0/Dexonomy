@@ -1,23 +1,26 @@
 {
  "rule": "pad contacts (pad hull or covered DP shell): r_t = clamp(gain_f * delta ** exponent, r_min, r_max), delta = the finger's pad patch depth = patch normal force / pad_ke; other pairs: no torsion",
  "gain": [
-  0.017002511769533157,
-  0.014741979539394379,
-  0.014343020506203175,
-  0.014311304315924644,
-  0.014862781390547752
+  0.017000000923871994,
+  0.014700000174343586,
+  0.014299999922513962,
+  0.014299999922513962,
+  0.01489999983459711
  ],
- "exponent": 0.2575177943850129,
+ "exponent": 0.258,
  "r_min": 0.00132,
  "r_max": 0.00465,
- "fit_file": "functional_grasping/logs/analysis/pad_torsion_radius_20261218/results/fit_params.txt",
+ "from": "PairFrictionCfg().pad_torsion",
+ "hand_object_torsion_radius_by_class": {
+  "PAD": 0.0,
+  "SKIN": 0.0,
+  "METAL": 0.0
+ },
  "source": {
-  "tree": "fg_padtorsion_20261218",
-  "branch": "exp/pad-torsion-radius-20261218",
-  "commit": "0aa0685",
-  "dirty_physics_files": [
-   "M manipulation/physics/newton/pad_compliance.py"
-  ],
+  "tree": "fg_newton_p2_20261218",
+  "branch": "port-p2/f60ffb86-task-20261218",
+  "commit": "cf0c1e3",
+  "dirty_physics_files": [],
   "files": [
    "manipulation/physics/newton/pair_friction.py (PadTorsionCfg)"
   ]

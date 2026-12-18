@@ -833,39 +833,18 @@
   0.18936899304389954
  ],
  "p3_model_noslip_iterations": 0,
- "p3_config_equals_p2": false,
- "p3_vs_p2_mismatch": {
-  "solver": [
-   {
-    "use_mujoco_contacts": false,
-    "solver": "newton",
-    "integrator": "implicitfast",
-    "cone": "elliptic",
-    "impratio": 10.0,
-    "iterations": 50,
-    "ls_iterations": 50,
-    "nconmax": 192,
-    "njmax": 1024,
-    "noslip_iterations": 0
-   },
-   {
-    "use_mujoco_contacts": false,
-    "solver": "newton",
-    "integrator": "implicitfast",
-    "cone": "elliptic",
-    "impratio": 10.0,
-    "iterations": 50,
-    "ls_iterations": 50,
-    "nconmax": 192,
-    "njmax": 1024
-   }
-  ]
- },
+ "p3_config_equals_p2": true,
+ "p3_vs_p2_mismatch": {},
  "source": {
   "tree": "fg_newton_p3_20261218",
   "branch": "port-p3/f60ffb86-producers-20261218",
-  "commit": "f8424fd",
-  "dirty_physics_files": [],
+  "commit": "40ca1f3",
+  "dirty_physics_files": [
+   "M  manipulation/physics/newton/isaaclab_solver.py",
+   "A  manipulation/physics/newton/model_update_graph.py",
+   "M  manipulation/physics/newton/pair_friction.py",
+   "M  manipulation/physics/newton/solver_cfg.py"
+  ],
   "files": [
    "scripts/functional_grasping/newton_producers/producer_scene.py",
    "manipulation/physics/newton/pair_friction.py (coverage maps)"
