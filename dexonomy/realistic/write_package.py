@@ -39,6 +39,7 @@ def main() -> None:
     parser.add_argument("--cells", type=Path, required=True)
     parser.add_argument("--training-physics", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--refine-args", default="", help="the refine run's options, recorded in meta.dexo")
     parser.add_argument("--ff-field", choices=("tau_qp", "tau_cells"), default="tau_qp",
                         help="the feed-forward direction: tau_qp (all-contact QP at the new contacts, scaled to the cells' "
                              "need) or tau_cells (the least squeeze of the most demanding held cell)")
@@ -217,7 +218,7 @@ def main() -> None:
                              "pair_mu": physics["config"]["pair_mu"], "torsion": {k: physics["torsion"][k] for k in
                                                                                   ("rule", "gain", "exponent", "r_min", "r_max")},
                              "pad_ke": physics["config"]["pad_ke"], "solver": physics["config"]["solver"]},
-                 "dexonomy_commit": commit, "success_rows": int(ok.sum()),
+                 "dexonomy_commit": commit, "refine_args": args.refine_args, "success_rows": int(ok.sum()),
                  "family_rows": {"v1": int((family == 1).sum()), "v2": int((family == 2).sum()),
                                  "evolved": int((family == 3).sum())},
                  "ff_optimised_rows": int(ff_optimised.sum()), "ff_field": args.ff_field,
