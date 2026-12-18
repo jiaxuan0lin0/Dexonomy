@@ -207,6 +207,15 @@ def spring_to(env, g: dict, obj_cpn_w: np.ndarray, mode: str) -> int:
     return steps
 
 
+REAL_SELF_PEN_TOL = 1e-3  # hand self-penetration (finger-finger, finger-palm; the hi-fi hulls) at most 1 mm (user 12-18, as P3)
+
+
+def self_penetration(env) -> float:
+    """The deepest hand-hand penetration [m] at the current pose (0 if none)."""
+    _, hh = env.get_contacts(CONTACT_THRE)
+    return float(max(0.0, -min(hh["dist"]))) if len(hh["dist"]) else 0.0
+
+
 def pose_filters(env, info, g: dict, mode: str) -> dict:
     """Joint limits (realistic: tolerance, then clamped), collisions and the required contact bodies at the hand's
     current pose; leaves the env at the (clamped) pose."""
@@ -223,7 +232,8 @@ def pose_filters(env, info, g: dict, mode: str) -> dict:
     ho, hh = env.get_contacts(CONTACT_THRE)
     min_ho = float(min(ho["dist"])) if len(ho["dist"]) else float("inf")
     min_hh = float(min(hh["dist"])) if len(hh["dist"]) else float("inf")
-    coll_ok = (min_ho >= 0.0 and min_hh >= 0.0) if mode == "orig" else min_ho >= -REAL_PEN_TOL
+    coll_ok = (min_ho >= 0.0 and min_hh >= 0.0) if mode == "orig" else (min_ho >= -REAL_PEN_TOL and
+                                                                         min_hh >= -REAL_SELF_PEN_TOL)
     touching = set(ho["bn1"])
     contact_ok = len(ho["dist"]) > 0 and all(touching & set(grp) for grp in g["required_cbody"])
     return {"qpos": qpos, "ho": ho, "limit_ok": limit_ok, "collision_ok": bool(coll_ok), "contact_ok": bool(contact_ok),
@@ -296,6 +306,34 @@ def cell_feedforward(cs, com: np.ndarray, cells: list[dict], masses: list[float]
     return np.zeros(22), -1, "none"
 
 
+def qp_feedforward(env, info, ho: dict, cs, com: np.ndarray, tau_need: np.ndarray) -> tuple[np.ndarray, float]:
+    """The squeeze direction of Dexonomy's force-closure QP (qp_single.ContactQP: every contact's normal pressure <= 1,
+    their sum >= 1, net wrench 0) on the grasp's own contacts, with the training's friction (the smallest pair mu of the
+    contacts, no torsion) instead of miu_coef [0.6, 0.02]: J^T f, every contact loaded. Scaled to the need of the cells
+    (the largest |tau_j / E_j| of ``tau_need``, the least squeeze of the most demanding held cell; 1 if it is zero),
+    clamped to E_j. Returns the torque (22,) and the QP's wrench error."""
+    m, d = env._model, env._data
+    if len(ho["dist"]) == 0:
+        return np.zeros(22), 1.0
+    mu = float(np.min(cs.mu))
+    wrench, err = ContactQP(miu_coef=[mu, 0.0]).solve(ho["pos"].astype(np.float64), ho["normal"].astype(np.float64),
+                                                      np.zeros(6), com)
+    if wrench is None:
+        return np.zeros(22), 1.0
+    qfrc = np.zeros(m.nv)
+    for bn, p, w in zip(ho["bn1"], ho["pos"], wrench):  # contacts of the grasp
+        mujoco.mj_applyFT(m, d, w[:3].astype(np.float64), np.zeros(3), p.astype(np.float64),
+                          m.body(sc.HAND_PREFIX + bn).id, qfrc)
+    direction = qfrc[info.finger_dof]
+    E = phy.EFFORT_BOUND_NM
+    load = np.abs(direction / E).max()
+    if load <= 0:
+        return np.zeros(22), float(err)
+    need = np.abs(tau_need / E).max()
+    tau = direction * ((need if need > 0 else 1.0) / load)
+    return np.clip(tau, -E, E), float(err)
+
+
 def surface_point(env, info, start: np.ndarray, direction: np.ndarray) -> float:
     """Distance along ``direction`` from ``start`` to the first object surface (object meshes only), -1 if none."""
     m, d = env._model, env._data
@@ -354,44 +392,69 @@ def finger_separations(env, info, margin: float = 0.02) -> np.ndarray:
     return sep
 
 
-def pregrasp(env, info, qpos: np.ndarray, g: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Every finger opened from the contact hand along the source (pregrasp - grasp) offset, the smallest multiple t in
-    [0, PREGRASP_T_MAX] (bisection) at which it is PREGRASP_GAP from the object; a finger without an offset keeps the
-    source pregrasp. Returns the hand (22,), t (5,) and the fingers' separations (5,)."""
-    delta = g["hand_pregrasp_source"] - g["hand_grasp_source"]
+OPEN_JOINTS = np.array([("_FE" in n and "CMC" not in n) or n.endswith(("_IP", "_PIP", "_DIP")) for n in phy.JOINT_NAMES])
+OPEN_RAD = 0.3  # the generic opening direction: the finger's flexion joints (not the CMC) back by 0.3 rad per unit t
+PREGRASP_GRID = 24  # opening multiples scanned in (0, PREGRASP_T_MAX]
+
+
+def pregrasp(env, info, qpos: np.ndarray, g: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+    """Every finger opened alone from the contact hand until it is PREGRASP_GAP from the object, with the hand's
+    self-penetration within REAL_SELF_PEN_TOL along the way: along the source (pregrasp - grasp) offset, else (no offset,
+    or it does not open the finger to the gap) along the generic opening (flexion joints back). The smallest multiple
+    t that reaches the gap (grid scan, then bisection); if neither direction reaches it, the feasible multiple with the
+    largest separation (t = 0: the contact hand). Returns the hand (22,), t (5,; -1 where the generic direction was
+    used, as -t), the fingers' separations (5,) and the pregrasp hand's self-penetration."""
+    source = g["hand_pregrasp_source"] - g["hand_grasp_source"]
     lo_lim, hi_lim = info.joint_range[:, 0], info.joint_range[:, 1]
-    hand = qpos[7:].copy()
+    base = qpos[7:].copy()
+    hand = base.copy()
     t_out = np.zeros(len(phy.FINGERS))
 
-    def separations(h: np.ndarray) -> np.ndarray:
+    def probe(h: np.ndarray, f: int) -> tuple[float, bool]:
         env.reset_qpos(np.concatenate([qpos[:7], np.clip(h, lo_lim, hi_lim)]))
-        return finger_separations(env, info)
+        return float(finger_separations(env, info)[f]), self_penetration(env) <= REAL_SELF_PEN_TOL
 
-    for f, joints in enumerate(FINGER_JOINTS):  # five fingers (each opened alone: fingers do not meet the object jointly)
-        if np.abs(delta[joints]).max() < 1e-6:
-            hand[joints] = g["hand_pregrasp_source"][joints]
-            t_out[f] = -1.0
+    for f, joints in enumerate(FINGER_JOINTS):  # five fingers
+        generic = np.zeros(22)
+        generic[joints] = -OPEN_RAD * OPEN_JOINTS[joints]
+        directions = [d for d in (source * np.isin(np.arange(22), joints), generic) if np.abs(d).max() > 1e-6]
+        sep0, _ = probe(base, f)
+        if sep0 >= PREGRASP_GAP:
             continue
-        trial = qpos[7:].copy()
-        if separations(trial)[f] >= PREGRASP_GAP:
-            continue
-        lo, hi = 0.0, PREGRASP_T_MAX
-        trial[joints] = qpos[7:][joints] + hi * delta[joints]
-        if separations(trial)[f] < PREGRASP_GAP:
-            hand[joints], t_out[f] = trial[joints], hi
-            continue
-        for _ in range(12):  # bisection on the opening multiple
-            mid = 0.5 * (lo + hi)
-            trial[joints] = qpos[7:][joints] + mid * delta[joints]
-            if separations(trial)[f] >= PREGRASP_GAP:
-                hi = mid
-            else:
-                lo = mid
-        hand[joints], t_out[f] = qpos[7:][joints] + hi * delta[joints], hi
+        best = (sep0, 0.0, 0)  # (separation, t, direction index)
+        done = False
+        for di, d in enumerate(directions):  # the source offset first, then the generic opening
+            prev = 0.0
+            for t in np.linspace(0, PREGRASP_T_MAX, PREGRASP_GRID + 1)[1:]:  # scan, stop at a self-penetration
+                sep, ok = probe(base + t * d, f)
+                if not ok:
+                    break
+                if sep > best[0]:
+                    best = (sep, t, di)
+                if sep >= PREGRASP_GAP:
+                    lo, hi = prev, t
+                    for _ in range(8):  # bisection between the last two scanned multiples
+                        mid = 0.5 * (lo + hi)
+                        sep_m, ok_m = probe(base + mid * d, f)
+                        if sep_m >= PREGRASP_GAP and ok_m:
+                            hi = mid
+                        else:
+                            lo = mid
+                    best, done = (PREGRASP_GAP, hi, di), True
+                    break
+                prev = t
+            if done:
+                break
+        _, t, di = best
+        if t > 0:
+            hand[joints] = base[joints] + t * directions[di][joints]
+        t_out[f] = t if (t == 0 or directions[di] is not generic) else -t
     hand = np.clip(hand, lo_lim, hi_lim)
-    sep = separations(hand)
+    env.reset_qpos(np.concatenate([qpos[:7], hand]))
+    sep = finger_separations(env, info)
+    self_pen = self_penetration(env)
     env.reset_qpos(qpos)
-    return hand, t_out, sep
+    return hand, t_out, sep, self_pen
 
 
 def contact_slots(env, info, g: dict) -> dict:
@@ -448,8 +511,10 @@ def run_cells_one(param) -> dict:
         if not best["ok"]:
             best |= cell_program(cs, com, cells, masses)
         tau, tau_cell, tau_source = cell_feedforward(cs, com, cells, masses, best)
+        f_best = pose_filters(env, info, g, "realistic")
+        tau_qp, qp_err = qp_feedforward(env, info, f_best["ho"], cs, com, tau)
         slots = contact_slots(env, info, g)
-        pre, pre_t, pre_sep = pregrasp(env, info, best["qpos"], g)
+        pre, pre_t, pre_sep, pre_self_pen = pregrasp(env, info, best["qpos"], g)
         nan9 = np.full(len(cells), np.nan)
         e0, e1 = evals[0], evals[1]
         f = best["filters"]
@@ -462,8 +527,10 @@ def run_cells_one(param) -> dict:
                 "init_ok": bool(e0["ok"]), "init_cell_alpha": e0.get("alpha", nan9), "init_cell_score": e0.get("score", np.nan),
                 "spring_ok": bool(e1["ok"]), "spring_cell_alpha": e1.get("alpha", nan9),
                 "spring_cell_score": e1.get("score", np.nan), "tau_cells": tau, "tau_cells_cell": tau_cell,
-                "tau_cells_source": tau_source, "pregrasp_rad": pre, "pregrasp_open_t": pre_t,
-                "pregrasp_separation_m": pre_sep, **slots, "seconds": time.time() - t0,
+                "tau_cells_source": tau_source, "tau_qp": tau_qp, "tau_qp_err": qp_err, "pregrasp_rad": pre, "pregrasp_open_t": pre_t,
+                "pregrasp_separation_m": pre_sep, "pregrasp_self_penetration_m": pre_self_pen,
+                "self_penetration_m": max(0.0, -f["min_hh_dist_m"]),
+                "init_self_penetration_m": max(0.0, -e0["filters"]["min_hh_dist_m"]), **slots, "seconds": time.time() - t0,
                 "missing_links": len(g["missing_links"])}
     except Exception:  # one grasp's failure is recorded, the batch continues
         return {"row": int(Path(path).stem.split("_")[1]), "ok": False, "error": traceback.format_exc(),

@@ -46,8 +46,21 @@ def main() -> None:
     meta = json.loads((args.source / "meta.json").read_text())
     rf = dict(np.load(args.refined, allow_pickle=False))
     N = len(src["object_index"])
-    if not np.array_equal(rf["row"], np.arange(N)):
-        raise ValueError("the refined rows must be the source rows 0..N-1 in order")
+    rows = rf["row"]
+    if len(np.unique(rows)) != len(rows) or rows.min() < 0 or rows.max() >= N:
+        raise ValueError("the refined rows must be distinct source rows")
+    n = len(rows)
+    for k, v in list(rf.items()):  # rows the refine lost to an error: not optimised (dexo_success False)
+        if k != "row" and v.ndim >= 1 and len(v) == n:
+            full = np.zeros((N,) + v.shape[1:], v.dtype)
+            if v.dtype.kind == "f":
+                full[:] = np.nan
+            elif v.dtype.kind in "iu":
+                full[:] = -1
+            full[rows] = v
+            rf[k] = full
+    rf["row"] = np.arange(N)
+    print(f"refined rows {n} of {N}")
     from dexonomy.realistic import physics as phy
 
     if tuple(str(n) for n in src["joint_names"]) != phy.JOINT_NAMES:
@@ -114,6 +127,11 @@ def main() -> None:
     out["dexo_ff_cell"] = stat(np.where(ff_optimised, rf["tau_cells_cell"], -1), np.int16)
     out["dexo_pregrasp_open_t"] = stat(rf["pregrasp_open_t"], np.float32)
     out["dexo_pregrasp_separation_m"] = stat(rf["pregrasp_separation_m"], np.float32)
+    # hand self-penetration (finger-finger, finger-palm; hi-fi hulls) of the stored grasp: optimised rows at the
+    # optimised hand, the others at the source grasp (the refine's init pose); the pregrasp's likewise (-1: not measured)
+    out["dexo_self_penetration_m"] = np.nan_to_num(np.where(ok, rf["self_penetration_m"], rf["init_self_penetration_m"]),
+                                                   nan=-1.0).astype(np.float32)
+    out["dexo_pregrasp_self_penetration_m"] = stat(rf["pregrasp_self_penetration_m"], np.float32)
     dp = out["palm_position_object_m"] - src["palm_position_object_m"]
     out["dexo_palm_shift_mm"] = (1e3 * np.linalg.norm(dp, axis=1)).astype(np.float32)
     dot = np.abs((out["palm_quaternion_object_xyzw"] * src["palm_quaternion_object_xyzw"]).sum(1)).clip(0, 1)
