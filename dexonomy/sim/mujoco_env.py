@@ -216,9 +216,10 @@ class MuJoCo_BaseEnv:
         xml_path = os.path.abspath(xml_path)
         child_spec = mujoco.MjSpec.from_file(xml_path)
         for m in child_spec.meshes:
-            m.file = os.path.abspath(
-                os.path.join(os.path.dirname(xml_path), child_spec.meshdir, m.file)
-            )
+            if m.file:  # meshes with inline vertices (the FR3 tool pieces) have no file
+                m.file = os.path.abspath(
+                    os.path.join(os.path.dirname(xml_path), child_spec.meshdir, m.file)
+                )
         child_spec.meshdir = self._spec.meshdir
         self.n_hand_body = len(child_spec.bodies)
         sidecar = self._hand_sidecar or {}

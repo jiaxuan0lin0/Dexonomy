@@ -236,6 +236,7 @@ def spring_to(env, g: dict, obj_cpn_w: np.ndarray, mode: str, hand_cpn_b: np.nda
     return steps
 
 
+TOOL_CLEARANCE_M = 0.003  # the flange-to-palm tool (adapter, link7) at least 3 mm from the object (12-20 wrist request)
 REAL_SELF_PEN_TOL = 1e-3  # hand self-penetration (finger-finger, finger-palm; the hi-fi hulls) at most 1 mm (user 12-18, as P3)
 
 
@@ -261,12 +262,14 @@ def pose_filters(env, info, g: dict, mode: str) -> dict:
     ho, hh = env.get_contacts(CONTACT_THRE)
     min_ho = float(min(ho["dist"])) if len(ho["dist"]) else float("inf")
     min_hh = float(min(hh["dist"])) if len(hh["dist"]) else float("inf")
+    tool = sc.tool_clearance(env, info)
     coll_ok = (min_ho >= 0.0 and min_hh >= 0.0) if mode == "orig" else (min_ho >= -REAL_PEN_TOL and
                                                                          min_hh >= -REAL_SELF_PEN_TOL)
+    coll_ok = coll_ok and tool >= TOOL_CLEARANCE_M
     touching = set(ho["bn1"])
     contact_ok = len(ho["dist"]) > 0 and all(touching & set(grp) for grp in g["required_cbody"])
     return {"qpos": qpos, "ho": ho, "limit_ok": limit_ok, "collision_ok": bool(coll_ok), "contact_ok": bool(contact_ok),
-            "min_ho_dist_m": min_ho, "min_hh_dist_m": min_hh}
+            "min_ho_dist_m": min_ho, "min_hh_dist_m": min_hh, "tool_clearance_m": tool}
 
 
 def pose_record(qpos: np.ndarray) -> dict:
