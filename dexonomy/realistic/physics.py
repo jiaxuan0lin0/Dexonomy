@@ -1,8 +1,8 @@
 """Our training physics (the Newton FR3 + Sharpa hi-fi scene) as Dexonomy's realistic mode uses it.
 
 Every value is read from ``assets/hand/sharpa_hifi/training_physics/``, exported from the training's own config
-modules by ``export_training_physics.py`` (functional_grasping ``logs/analysis/dexonomy_realistic_20261218``); each
-json records its source tree, branch and commit:
+modules by Dexecute's ``export_training_physics.py``; each
+json records its source branch and commit:
 
 * ``config.json`` (training task tree): ``PairFrictionCfg`` class mu and pair table (hand class averaged with the
   object's 0.5: pad 0.65, skin 0.55, metal 0.30), coverage settings; ``ContactMaterialCfg`` pad ke / kd, rigid solref

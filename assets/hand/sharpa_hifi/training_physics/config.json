@@ -97,7 +97,6 @@
   "noslip_iterations": 0
  },
  "source": {
-  "tree": "fg_newton_p2_20261218",
   "branch": "port-p2/f60ffb86-task-20261218",
   "commit": "cf0c1e3",
   "dirty_physics_files": [],
