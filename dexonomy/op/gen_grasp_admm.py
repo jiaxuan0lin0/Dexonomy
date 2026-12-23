@@ -3549,12 +3549,14 @@ def operate_grasp_admm(cfg: dict):
                 gpu_id = gpu_slots[worker_idx]
                 param_lst.append((path, cfg_dict, gpu_id))
         else:
-            param_lst = zip(input_path_lst, [cfg] * len(input_path_lst))
+            worker_cfg = OmegaConf.create(cfg_dict)  # resolved: a spawned worker has no Hydra
+            param_lst = zip(input_path_lst, [worker_cfg] * len(input_path_lst))
         if n_worker == 1 or cfg.debug_view:
             results = [_single_grasp(ip) for ip in param_lst]
         else:
             initializer = init_worker if cfg.op.grasp.device == "cuda" else None
-            with mp.Pool(
+            # Not fork: after wp.init() in the parent, the first backward() of a forked worker crashes.
+            with mp.get_context("spawn").Pool(
                 processes=n_worker,
                 initializer=initializer,
                 maxtasksperchild=1 if schedule == "grouped" else None,
