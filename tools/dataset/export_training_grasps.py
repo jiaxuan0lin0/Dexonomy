@@ -2,7 +2,7 @@
 """Export successful grasps as object-sharded npz files for RL training.
 
     python tools/dataset/export_training_grasps.py \
-        --campaign output/production/sharpa_dgn_full_e10_catalog_v3_onegpu \
+        --campaign output/production/<campaign> \
         --out output/datasets/sharpa_functional_grasp [--shards 0] [--workers 6]
 
 Takes each family's last completed epoch and keeps only eval-successful

@@ -1,23 +1,25 @@
 #!/usr/bin/env bash
 # Build the RL training dataset on a compute node, check it and pack it.
 #
-#   srun --overlap --jobid=<job on crane7> -w crane7 -c 96 \
+#   export CAMPAIGN=output/production/<campaign> RL_PYTHON=<python with Newton>
+#   srun --overlap --jobid=<job> -c 96 \
 #       tools/dataset/run_training_export.sh output/datasets/sharpa_functional_grasp [shard ...]
 #
-# Run it on crane7: the check loads Newton from the RL repo's .venv, which needs
-# glibc >= 2.32.  Inputs come from the node-local asset copy (staged from
-# output/node_cache if missing) and the USD files are written node-locally and
+# The check loads Newton with RL_PYTHON, the Python of the RL project's environment;
+# Newton needs a node with glibc >= 2.32.  Inputs come from the node-local asset copy
+# (staged from output/node_cache if missing) and the USD files are written node-locally and
 # packed into <out>/usd.tar, so NFS sees a few large files instead of thousands
 # of small ones.  Intermediate files go to <out>_build, which afterwards keeps
 # only index.json (provenance) and check_report.json; <out> gets the training
-# layout of pack_training_dataset.py.  Environment: WORKERS (default: all CPUs of the step),
-# SKIP_GRASPS=1 to keep existing shard files, GRASPS_PER_OBJECT, NEWTON_OBJECTS.
+# layout of pack_training_dataset.py.  Optional environment: DEXONOMY_PYTHON (default: python),
+# WORKERS (default: all CPUs of the step), SKIP_GRASPS=1 to keep existing shard files,
+# GRASPS_PER_OBJECT, NEWTON_OBJECTS.
 set -euo pipefail
 
-REPO=.
-CAMPAIGN=$REPO/output/production/sharpa_dgn_full_e10_catalog_v3_onegpu
-DEX_PY=~/miniconda3/envs/dexonomy-gpu/bin/python
-RL_PY=../functional_grasping_newton/.venv/bin/python
+REPO=${DEXONOMY_REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)}
+CAMPAIGN=$(realpath "${CAMPAIGN:?set CAMPAIGN to the campaign folder to export}")
+DEX_PY=${DEXONOMY_PYTHON:-python}
+RL_PY=${RL_PYTHON:?set RL_PYTHON to a Python that can import newton}
 
 OUT=$(realpath -m "$1")
 BUILD=${OUT}_build

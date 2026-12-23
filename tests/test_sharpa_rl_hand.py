@@ -1,7 +1,7 @@
 """The sharpa_rl hand: RL joint limits, MIT gains, coupled side limits, and an unchanged sharpa hand.
 
-The RL cross-check needs the functional_grasping checkout; set DEXONOMY_RL_REPO or keep it at
-output/downloads/rl_repo/functional_grasping (the test is skipped otherwise).
+The RL cross-check needs a checkout of the RL repository (Dexecute); set DEXONOMY_RL_REPO or keep it at
+output/downloads/rl_repo/dexecute (the test is skipped otherwise).
 """
 
 import json
@@ -21,7 +21,7 @@ REPO = Path(__file__).resolve().parents[1]
 BASE_XML = REPO / "assets/hand/sharpa/right.xml"
 RL_XML = REPO / "assets/hand/sharpa_rl/right.xml"
 SIDECAR = json.loads((REPO / "assets/hand/sharpa_rl/right_dexonomy.json").read_text())
-RL_REPO = Path(os.environ.get("DEXONOMY_RL_REPO", REPO / "output/downloads/rl_repo/functional_grasping"))
+RL_REPO = Path(os.environ.get("DEXONOMY_RL_REPO", REPO / "output/downloads/rl_repo/dexecute"))
 # Fields the generator is meant to change; every other compiled array must be identical.
 CHANGED = {"jnt_range", "actuator_ctrlrange", "actuator_gainprm", "actuator_biasprm", "dof_armature",
            "dof_invweight0", "body_invweight0", "tendon_invweight0", "actuator_acc0", "actuator_length0",

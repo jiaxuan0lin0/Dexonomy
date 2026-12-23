@@ -2,10 +2,11 @@
 """Build the ``sharpa_rl`` hand: the Sharpa MJCF with the RL project's joint limits and drive gains.
 
     python tools/hands/build_sharpa_rl_hand.py \
-        --rl-repo output/downloads/rl_repo/functional_grasping \
-        --mit-usd <functional_grasping_newton>/assets/sharpa_wave/.../right_sharpa_wave_with_float_base_MITmode.usda
+        --rl-repo <dexecute> \
+        --mit-usd <dexecute>/assets/sharpa_wave/.../right_sharpa_wave_with_float_base_MITmode.usda
 
-Sources, all read from the RL repository (https://github.com/jiaxuan0lin0/functional_grasping):
+Sources, all read from the RL repository (https://github.com/jiaxuan0lin0/dexecute, a commit with the
+``assets/sharpa_wave`` submodule, for example its ``physx`` branch):
 
 * joint ranges: the project's *soft* (command) profile,
   ``manipulation.sharpa_joint_limits.sharpa_joint_limits_rad(kind="soft")`` (firmware v3.0.11 soft table, pinky CMC
@@ -148,7 +149,7 @@ def main(argv=None) -> int:
                           "kp": drives[name][0], "kd": drives[name][1], "armature": drives[name][2]}
                    for name in names},
         "source": {
-            "rl_repo": "https://github.com/jiaxuan0lin0/functional_grasping",
+            "rl_repo": "https://github.com/jiaxuan0lin0/dexecute",
             "rl_repo_commit": git(rl_repo, "rev-parse", "HEAD"),
             "joint_limit_profile": limits_mod.SHARPA_JOINT_LIMIT_PROFILE,
             "joint_limits_file_sha256": sha256(limits_mod.SHARPA_FIRMWARE_LIMITS_PATH),

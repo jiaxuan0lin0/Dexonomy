@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Fingertip pad centres for pack_training_dataset.py, from the RL repo's pad annotation.
 
-    python tools/dataset/derive_fingertip_pads.py [out.json]
+    python tools/dataset/derive_fingertip_pads.py --annotation <palmar_contact_surfaces.json> \
+        --hand-usd <hand USD with the elastomer bodies> [out.json]
 
 Checks that the Dexonomy MJCF hand carries the same pad geometry as the RL
 repo's USD hand, then expresses each pad centre in the MJCF distal-phalanx
@@ -15,8 +16,8 @@ repo's USD hand, then expresses each pad centre in the MJCF distal-phalanx
    projected onto that surface (STL frame).
 """
 
+import argparse
 import json
-import sys
 from pathlib import Path
 
 import mujoco
@@ -24,10 +25,16 @@ import numpy as np
 import trimesh
 from pxr import Usd, UsdGeom
 
-RL = Path("../functional_grasping_newton")
-ANNOTATION = RL / "manipulation/tasks/sinobj_mulgra/data/palmar_contact_surfaces.json"
-USD = RL / "assets/sharpa_floating/sharpa_floating_newton.usda"
-HAND = Path("assets/hand/sharpa/right.xml")
+parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+parser.add_argument("--annotation", type=Path, required=True, help="palmar_contact_surfaces.json of the RL repo")
+parser.add_argument("--hand-usd", type=Path, required=True, help="the RL repo's hand USD (right_*_elastomer bodies)")
+parser.add_argument("--hand-xml", type=Path, default=Path(__file__).resolve().parents[2] / "assets/hand/sharpa/right.xml")
+parser.add_argument("out", type=Path, nargs="?", help="write the pad centres to this JSON file")
+args = parser.parse_args()
+
+ANNOTATION = args.annotation
+USD = args.hand_usd
+HAND = args.hand_xml
 FINGERS = ("thumb", "index", "middle", "ring", "pinky")
 
 
@@ -97,4 +104,5 @@ for finger in FINGERS:
         "pad_centre_in_dp_frame_m": centre_dp.tolist(), "centroid_projection_mm": round(lift * 1000, 3),
     }
 print(json.dumps(results, indent=1))
-Path(sys.argv[1]).write_text(json.dumps({f: r['pad_centre_in_dp_frame_m'] for f, r in results.items()}, indent=1)) if len(sys.argv) > 1 else None
+if args.out:
+    args.out.write_text(json.dumps({f: r["pad_centre_in_dp_frame_m"] for f, r in results.items()}, indent=1))
