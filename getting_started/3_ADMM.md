@@ -6,8 +6,9 @@ This work improves the original hand pose optimization stage (i.e., `op=grasp`) 
 
 ## Run
 
-Run pipeline:
+Run pipeline (the shadow hand needs its templates first):
 ```sh
+dexrun op=tmpl hand=shadow
 dexsyn_admm exp_name=test tmpl_name=[1_Large_Diameter,2_Small_Diameter,3_Medium_Wrap,4_Adducted_Thumb,5_Light_Tool,6_Prismatic_4_Finger,7_Prismatic_3_Finger,8_Prismatic_2_Finger] hand=shadow +init.object.n_cfg=100 init_gpu=[0,1,2,3,4,5,6,7]
 ```
 
@@ -15,6 +16,8 @@ Run single operation for hand pose optimization:
 ```sh
 dexrun op=grasp_admm exp_name=test hand=shadow
 ```
+
+This runs on the CPU. The [quick start](../README.md#quick-start) shows the options for a GPU: `op.grasp.device=cuda` also needs `op.grasp.worker_pool_mode=isolated_per_gpu` and `strict_worker_errors=true`.
 
 ## File changes
 
@@ -27,7 +30,7 @@ The core changes in the `dexonomy` folder are as follows:
   * `step_hand`: inner steps of updating hand contact points
   * `rho_admm`: $\rho$ in ADMM
   * `lr_obj`: learning rate of updating object contact points
-  * `square_res`: whether use squared L2-norm or L2-norm of grasp metric. Now turn on for shadow hand, turn off for Allegro hand
+  * `square_res`: use the squared L2-norm of the grasp metric instead of the L2-norm (on by default, always on for the shadow hand)
   * `fix_hand_local_cp`: whether fix the hand contact points in local link frames
 * `config/base.yaml`
   * `legacy_api`: to run on previous Dexonomy dataset

@@ -6,10 +6,10 @@ This tutorial guides you through the process of adding a customized hand model (
 |--|------|-------------|
 |1 | dexonomy/config/hand/custom.yaml | Basic configuration |
 |2 | assets/hand/custom/right.xml | Hand XML model |
-|3 | assets/hand/custom/body_group.yaml | Hand body groups for contact check in [gen_grasp.py](https://github.com/JYChen18/Dexonomy/blob/main/dexonomy/op/gen_grasp.py#L38) |
+|3 | assets/hand/custom/body_group.yaml | Hand body groups for contact check in [gen_grasp.py](../dexonomy/op/gen_grasp.py) |
 |4 | assets/hand/custom/raw_anno/${TEMPLATE_NAME}.yaml | Annotated grasp template including hand qpos and hand contacts |
-|5 | assets/hand/custom/anno_keypoint.yaml | Optional reusable keypoints in bodyframe |
-|6 | assets/hand/custom/collision_skeleton.yaml | Skeleton config for collision detection in [gen_init.py](https://github.com/JYChen18/Dexonomy/blob/main/dexonomy/op/gen_init.py) |
+|5 | assets/hand/custom/keypoint.yaml | Optional reusable keypoints in bodyframe |
+|6 | assets/hand/custom/skeleton.yaml | Skeleton config for collision detection in [gen_init.py](../dexonomy/op/gen_init.py) |
 
 ---
 
@@ -26,7 +26,7 @@ We recommend starting with a hand model from the [MuJoCo Menagerie](https://gith
   - `kp = 1` may also work, but can lead to abnormal `squeeze qpos` due to the inverse PID control used to compute joint delta from desired force.
 
 - **Ignore `<option>` and remove `freejoint`:**  
-  These are handled programmatically via [MjSpec](https://mujoco.readthedocs.io/en/stable/programming/modeledit.html) in [mujoco_env.py](https://github.com/JYChen18/Dexonomy/blob/main/dexonomy/sim/mujoco_env.py#L156).
+  These are handled programmatically via [MjSpec](https://mujoco.readthedocs.io/en/stable/programming/modeledit.html) in [mujoco_env.py](../dexonomy/sim/mujoco_env.py).
 
 ---
 
@@ -53,13 +53,11 @@ Originially, every hand body with a contact annotation is required to be in cont
 
 ## File 4-5: Initial Grasp Template
 
-We are actively developing a more user-friendly annotation interface, which is expected to release in half a year. Currently, we recommend annotating in GUI.
-
 ### Annotate hand qpos in MuJoCo
 
 ![alt text](../img/tutorial_mujoco_gui.png)
 
-1. Launch the repository-local pose editor. It opens the MuJoCo 3D viewer and a
+1. Launch the pose editor `dexannotate`. It opens the MuJoCo 3D viewer and a
    second window with one numeric input and slider per actuator:
    ```bash
    dexannotate assets/hand/custom/right.xml
@@ -82,7 +80,7 @@ qpos: [-0.017, 0.47, 0.74, 0.74, -0.02, 0.49, 0.74, 0.74, 0.03, 0.47, 0.74, 0.74
 5. To generate the 3D mesh and visualize it:
 ```bash
 dexrun hand=custom op=tmpl
-dexrun hand=custom op=v3d task.data=init_tmpl
+dexrun hand=custom op=v3d op.data=init_tmpl
 ```
 
 ### Annotate contact points and normals in [CloudCompare](https://www.danielgm.net/cc/)
@@ -114,10 +112,10 @@ contact:
 
 1. Export all hand body meshes:
 ```bash
-dexrun hand=custom op=v3d task.data=init_tmpl task.hand.init_body=True
+dexrun hand=custom op=v3d op.data=init_tmpl op.hand.init_body=True
 ```
 2. Load one mesh into CloudCompare and annotate keypoints as in *Option A*.
-3. Copy them into `anno_keypoint.yaml` like:
+3. Copy them into `keypoint.yaml` like:
 ```yaml
 rh_ffdistal: [
   [-0.000057, -0.0067  ,  0.018496, -0.000913, -0.989521,  0.144385],

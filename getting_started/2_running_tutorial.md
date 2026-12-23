@@ -6,10 +6,10 @@ To convert annotated files into valid grasp templates, run:
 ```bash
 dexrun op=tmpl hand=sharpa
 ```
-- Results are saved to: `init_tmpl_dir` (default: `assets/hand/allegro/init_tmpl`) defined in [dexonomy/config/base.yaml](https://github.com/JYChen18/Dexonomy/blob/main/dexonomy/config/base.yaml#L23)
+- Results are saved to: `init_tmpl_dir` (for this hand `assets/hand/sharpa/init_tmpl`) defined in [dexonomy/config/base.yaml](../dexonomy/config/base.yaml)
 
 ## Grasp Synthesis
-Grasp synthesis consists of three core ops: `init`, `grasp`, and `test`.
+Grasp synthesis consists of three core ops: `init`, `grasp`, and `eval`. `grasp_admm` is the newer version of `grasp`, see [GraspADMM](3_ADMM.md).
 
 ### 1. `init`: Optimize Object Pose
 This op samples and optimizes the object pose while keeping the hand fixed. It uses a single initial template on one GPU:
@@ -24,8 +24,8 @@ for tmpl_file in assets/hand/sharpa/init_tmpl/*.npy; do
   dexrun op=init hand=sharpa exp_name=first_try tmpl_name="$tmpl" 'init_gpu=[0]' op.object.n_cfg=20
 done
 ```
-- Valid results are saved to: `init_dir` (default: `output/first_try_allegro/initialization`)
-- Logs are saved to: `log_dir` (default: `output/first_try_allegro/log/init_0/main.log`)
+- Valid results are saved to: `init_dir` (here `output/first_try_sharpa/init_data`)
+- Logs are saved to: `log_dir` (here `output/first_try_sharpa/log/init_0/main.log`)
 
 
 ### 2. `grasp`: Refine Hand Pose
@@ -33,8 +33,8 @@ This op refines the hand's palm pose and joint positions (qpos) in simulation wh
 ```bash
 dexrun op=grasp hand=sharpa exp_name=first_try
 ```
-- Valid results are saved to: `grasp_dir` (default: `output/first_try_allegro/grasp_data`)
-- Logs are saved to: `log_dir` (default: `output/first_try_allegro/log/grasp_0/main.log`) 
+- Valid results are saved to: `grasp_dir` (here `output/first_try_sharpa/grasp_data`)
+- Logs are saved to: `log_dir` (here `output/first_try_sharpa/log/grasp_0/main.log`) 
 
 #### Debugging Options
 ```bash
@@ -43,11 +43,11 @@ dexrun op=grasp hand=allegro exp_name=first_try skip_done=False debug_name=core_
 
 - `debug_render=True`: Render the refinement process and save GIFs to `debug_dir` (default: `output/first_try_allegro/debug`). (Note: if there is an OpenGL-related error, try to first run `export MUJOCO_GL=egl`)
 - `debug_view=True`: Open the MuJoCo viewer. (Note: not available on headless devices). 
-- `skip=False`: Re-generate existing grasp data files.
+- `skip_done=False`: Re-generate existing grasp data files.
 - `debug_name=core_bottle_523cddb320608c09a37f3fc191551700`: Specify which initialization files to process. Only those path names that  include `debug_name` would be used.
 - `hydra.verbose=true`: Print detailed debug info, such as failure reasons.
 
-All these options are configurable via [dexonomy/config/base.yaml](https://github.com/JYChen18/Dexonomy/blob/main/dexonomy/config/base.yaml)
+All these options are configurable via [dexonomy/config/base.yaml](../dexonomy/config/base.yaml)
 
 ### 3. `eval`: Evaluate Synthesized Grasps
 This op evaluates the synthesized grasps in simulation. Currently, it only supports MuJoCo on CPU.
@@ -64,20 +64,20 @@ You can run all above three ops (`init`, `grasp`, `eval`) together using:
 ```bash
 dexsyn hand=allegro exp_name=first_try 'tmpl_name=[fingertip_small,fingertip_mid,fingertip_large]' 'init_gpu=[5,6,7]'
 ```
-- `init` will distribute multiple templates across GPUs in `init_gpu` and run in parallel.
+- `init` runs one template on each GPU in `init_gpu`, in parallel. Give at least as many GPUs as templates.
 - `grasp` and `eval` will automatically check and run as soon as there are unprocessed data from previous stage.
 
 #### Customize Configurations
 You can override configuration parameters per op like:
 ```bash
-dexsyn hand=allegro exp_name=first_try 'tmpl_name=[fingertip_small,fingertip_mid,fingertip_large]' 'init_gpu=[5,6,7]' +init.object.n_cfg=20 '+grasp.grasp.qp_filter.miu_coef=[0.5, 0.02]'
+dexsyn hand=allegro exp_name=first_try 'tmpl_name=[fingertip_small,fingertip_mid,fingertip_large]' 'init_gpu=[5,6,7]' +init.object.n_cfg=20 '+grasp.grasp.filter.qp.miu_coef=[0.5, 0.02]'
 ```
 
 
 ## Visualization
-Two visualization modes are available: `vis_usd` and `vis_3d`.
+Two ops are available: `vusd` writes one USD file, `v3d` writes OBJ files.
 
-### 1. `vis_usd`: Visualize All Grasps in One USD File
+### 1. `vusd`: Visualize All Grasps in One USD File
 The USD file can be opened by [usdview](https://docs.omniverse.nvidia.com/usd/latest/usdview/index.html).
 ```bash
 dexrun op=vusd hand=allegro exp_name=first_try op.n_max=20 op.data=init op.succ=False
@@ -87,24 +87,23 @@ dexrun op=vusd hand=allegro exp_name=first_try op.n_max=20 op.data=init op.succ=
     - `init`: Initializations in `init_dir` (output of `init`)
     - `grasp`: Refined grasps in `grasp_dir` (output of `grasp`)
     - `succ_grasp` (default): Successful grasps in `succ_grasp_dir` (output of `eval`)
-    - `new_template`: Newly generated templates in `new_template_dir` (output of `eval`)
+    - `new_tmpl`: Newly generated templates in `new_tmpl_dir` (output of `eval`)
 - `op.succ`: Filters the data to visualize
     - `True`: Only include successful data.
     - `False`: Only include failed data.
     - `None` (default):  Include all samples regardless of success
 - `debug_name`: Specify which files to run as before.
 
-### 2. `vis_3d`: Visualize Individually in OBJ Formats
+### 2. `v3d`: Visualize Individually in OBJ Formats
 ```bash
 dexrun op=v3d hand=sharpa exp_name=first_try_admm op.data=init op.object.contact=True op.hand.contact=True 
 ```
 - This mode supports to visualize contacts and hand collision skeleton.
-- The same debugging options as in `vis_usd` are also available here.
+- The options of `vusd` above are also available here.
 
-## Visualize the generated grasping
+- Browse the exported files with the [viewer](../docs/VISUALIZATION.md):
 ```bash
-python dexonomy/visualize_obj.py \
-  /data/jiaxuanLin/fun_grasp/grasp_gen/Dexonomy/output/first_try_admm_sharpa/vis_3d/grasp
+python dexonomy/visualize_obj.py output/first_try_admm_sharpa/vis_3d/init
 ```
 
 ## Statistics Calculation
