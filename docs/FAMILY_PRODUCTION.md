@@ -1,55 +1,38 @@
 # Family production
 
-A *family* is one grasp type, that is, one Sharpa template and everything grown from it. Its run goes through epochs. Each
-epoch
+This guide is for large grasp datasets on a Slurm cluster. A *family* is one grasp type: it grows over several epochs, because
+the successes of each epoch become templates of the next. Hands with exactly 33 templates are supported (`sharpa`, `sharpa_rl`).
+For one fixed list of inputs, use [manifest production](MANIFEST_PRODUCTION.md).
 
-1. initializes the object pose from the template and from all successes of earlier epochs,
-2. refines the grasps with GraspADMM,
-3. evaluates them in MuJoCo,
-4. adds the successes that qualify as templates to the family's append-only catalog.
+## Run or resume one family
 
-`tools/production/run_family.py` runs or resumes one family on one node. A *campaign* runs many families on several nodes.
-Both need a hand with exactly 33 templates (`sharpa` or `sharpa_rl`).
-
-## Before the first run
-
-A node needs `bwrap`, `zstd`, CUDA MPS, and a local disk (ext, xfs, btrfs or zfs) with at least 64 GB free.
-
-The stages do not read Python, meshes or code from shared storage. They read copies on the node's local disk. Build the
-archives for these copies once, and again whenever the conda environment or `assets/` change:
+Work in the repository root with the environment activated:
 
 ```bash
-conda activate dexonomy-gpu
-python tools/production/build_node_cache.py      # writes output/node_cache/
-```
+# Once, and again after a change of the environment or of assets/
+python tools/production/build_node_cache.py
 
-- It archives the activated environment. Submit the jobs with the same environment activated. `--env` names another one.
-- It is fastest on the machine that has the shared storage as a local disk.
-- All folders in `ASSET_TREES` of the script must exist, including `assets/object/DGN_5k` and `assets/object/objaverse_5k`.
-- `DEXONOMY_NODE_LOCAL=0` runs a job without the copies, directly from shared storage.
-
-## Run or resume a family
-
-Submit from the repository root, with the environment activated:
-
-```bash
-mkdir -p output/slurm_logs      # Slurm does not create it, and the job fails without it
+mkdir -p output/slurm_logs      # the job fails without this folder
 sbatch --partition=<partition> --time=<limit> --gres=gpu:4 --cpus-per-task=128 --mem=0 --exclusive \
   slurm/dexonomy_family.sbatch \
   --run-root output/production/<campaign>/families/32_33_Inferior_Pincer --family 32 --n-cfg 0 --epoch-limit 5
 ```
 
-The same command resumes the run; `--n-cfg` may then be left out. `--family` counts from zero: `0` is `1_Large_Diameter`,
-`32` is `33_Inferior_Pincer`. The job takes any number of GPUs and CPUs.
+`--family` counts from zero: `0` is `1_Large_Diameter`, `32` is `33_Inferior_Pincer`. The job takes any number of GPUs and CPUs.
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `DEXONOMY_REPO_ROOT` | the folder you submit from | The repository |
-| `DEXONOMY_ENV` | the activated environment | The Python environment |
-| `DEXONOMY_ATTEMPTS` | `3` | How often a job tries again after a failure |
-| `SBATCH_PARTITION`, `SBATCH_TIMELIMIT` | the cluster's | Slurm's own variables; they replace the two options |
+The same command resumes the run, also on other GPUs. The results do not depend on how the work is split.
 
-| Option of `run_family.py` | Default | Meaning |
+### What a node needs
+
+- `bwrap`, `zstd`, CUDA MPS, and a local disk (ext, xfs, btrfs or zfs) with at least 64 GB free. The job copies the environment,
+  the assets and the code there.
+- `assets/object/DGN_5k` and `assets/object/objaverse_5k` for `build_node_cache.py`.
+
+`DEXONOMY_NODE_LOCAL=0` works without `bwrap`, the archives and the local copies, directly from shared storage, which is slower.
+
+### Options
+
+| Option | Default | Meaning |
 |---|---|---|
 | `--n-cfg` | required for a new run | Scene configurations per epoch; `0` = all |
 | `--epoch-limit` | `5` | Stop after this many epochs, at most 10 |
@@ -58,27 +41,24 @@ The same command resumes the run; `--n-cfg` may then be left out. `--family` cou
 | `--grasp-override` | none | Extra `op.grasp.KEY=VALUE` setting |
 | `--gpus` | `all` | Indices into the visible GPUs, for example `0,2` |
 | `--init-procs-per-gpu` | `2` | Initialization processes per GPU |
-| `--grasp-procs-per-gpu` | `(CPUs − 8) / GPUs`, at most 32 | Refinement processes per GPU, sharing it through CUDA MPS |
+| `--grasp-procs-per-gpu` | `(CPUs − 8) / GPUs`, at most 32 | Refinement processes per GPU |
 | `--eval-workers` | `CPUs / 3` | Evaluation `n_worker`; three processes each |
 | `--plan-only` | off | Check the run and print the plan, start nothing |
 
-`--n-cfg`, `--hand`, `--object-set` and `--grasp-override` belong to the run: a resume with other values is refused. The others
-may change with every job.
+`--n-cfg`, `--hand`, `--object-set` and `--grasp-override` belong to the run, like the paths of the repository and the environment:
+a resume with other values is refused. The other options may change with every job.
 
-## What the runner guarantees
+| Variable | Default | Meaning |
+|---|---|---|
+| `DEXONOMY_REPO_ROOT` | the folder you submit from | The repository |
+| `DEXONOMY_ENV` | the activated environment | The Python environment |
+| `DEXONOMY_ATTEMPTS` | `3` | How often a job tries again after a failure |
+| `SBATCH_PARTITION`, `SBATCH_TIMELIMIT` | the cluster's | Slurm's own variables; they replace the two options |
 
-- **Same result on any GPU set.** `.epoch-pipeline.json` in the run folder stores the templates, `n_cfg`, the refinement
-  settings, the seed, and the absolute paths of the repository and of `dexrun`. A resume must match all of them. How the work
-  is split may differ: initialization batches keep their members and seeds, so the records are byte-identical to those of one
-  process (checked on 800 records).
-- **Few files on shared storage.** `tools/production/run_node_local.sh` unpacks the archives on the local disk, takes a
-  snapshot of `dexonomy/` and `tools/`, and mounts all of it at the original paths with `bwrap`. Recorded paths, and seeds
-  derived from paths, therefore do not change. Initializations, grasps and logs stay on the local disk while a stage runs.
-  Shared storage receives packed bundles and small JSON files.
-- **Interrupted stages continue.** Refinement and evaluation save their progress every five minutes and when the job is
-  stopped. A new job on the same node continues the stage. On another node it repeats the unfinished stage.
+An interrupted refinement or evaluation loses at most five minutes if the next job runs on the same node. On another node the
+unfinished stage starts again.
 
-## Campaigns
+## Run many families
 
 A campaign folder holds `campaign.json`:
 
@@ -102,11 +82,11 @@ A campaign folder holds `campaign.json`:
 }
 ```
 
-A *lane* is one Slurm job that takes families from the list, first to last, until none is left. `sbatch` holds the lane's
-resources. `run_family_args` adds options for this lane only. `lanes` in a family restricts it to the named lanes. `attempts`
-(default 3) is the number of tries per family.
+A *lane* is one Slurm job that takes families from the list until none is left. `sbatch` holds its resources, `run_family_args`
+its extra options. `lanes` in a family restricts it to the named lanes. `attempts` (default 3) is the number of tries per family.
 
-The watchdog submits the lanes and keeps them running. It is a small job of its own:
+The watchdog, a small job of its own, submits the lanes, replaces the ones that vanish or hang, and retries failed families. The
+lanes use its repository and environment:
 
 ```bash
 mkdir -p output/slurm_logs
@@ -114,19 +94,36 @@ sbatch --job-name=demo_watchdog --partition=<partition> --time=<limit> \
   slurm/dexonomy_campaign_watchdog.sbatch output/production/<campaign>
 ```
 
-Every five minutes it submits missing lanes, gives the families of vanished jobs back to the queue, retries failed families,
-and requeues a lane that made no progress for an hour. The lanes use the repository and the environment of the watchdog. A
-lane without `--partition` or `--time` uses `SBATCH_PARTITION` and `SBATCH_TIMELIMIT`, or the cluster's defaults.
+List the finished epochs of all families:
+
+```bash
+python tools/production/campaign_status.py output/production/<campaign> --target 5
+```
 
 | In the campaign folder | Contents |
 |---|---|
 | `watchdog/status.json` | State of every family and lane |
 | `watchdog/events.log` | One line per event |
 | `queue/disabled/<lane>.json` | The lane stopped itself after two quick failures; delete the file to use it again |
-| `families/<dir>/epochs/epoch_XX/checkpoint.json` | Counts and times of a finished epoch |
+| `families/<dir>/` | The families' run folders |
 
-List the finished epochs of all families:
+## Results
+
+A run folder holds packed bundles, not one file per grasp:
+
+| In the run folder | Contents |
+|---|---|
+| `epochs/epoch_XX/checkpoint.json` | Counts and times of a finished epoch |
+| `epochs/epoch_XX/` | Packed initializations, grasps and evaluation results |
+| `template_catalog/` | The templates of every epoch |
+| `.epoch-pipeline.json` | The settings that identify the run |
+
+`tools/dataset/export_training_grasps.py` writes the successful grasps of every family's last finished epoch as `.npz` files.
+`tools/dataset/run_training_export.sh` also exports the objects, checks everything and packs it; the head of the script lists its
+variables.
+
+A video of the pregrasp, the grasp and the squeeze of several families, rendered on a GPU node without a display, needs ffmpeg:
 
 ```bash
-python tools/production/campaign_status.py output/production/<campaign> --target 5
+python tools/viz/render_pregrasp_animation.py --campaign output/production/<campaign> --out output/visualization/pregrasp
 ```

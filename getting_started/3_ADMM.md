@@ -17,7 +17,7 @@ Run single operation for hand pose optimization:
 dexrun op=grasp_admm exp_name=test hand=shadow
 ```
 
-This runs on the CPU. The [quick start](../README.md#quick-start) shows the options for a GPU: `op.grasp.device=cuda` also needs `op.grasp.worker_pool_mode=isolated_per_gpu` and `strict_worker_errors=true`.
+This runs on the CPU. For a GPU, see the [running tutorial](2_running_tutorial.md#refine-on-the-gpu).
 
 ## File changes
 

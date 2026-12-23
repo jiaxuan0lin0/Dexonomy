@@ -1,0 +1,40 @@
+# Installation options
+
+The [README](../README.md#installation) installs everything that grasp synthesis needs. This page is for a pip or uv environment
+and for robot-arm trajectories.
+
+Check an installation with:
+
+```bash
+python -c "import torch, warp as wp; wp.init(); print(torch.__version__, torch.cuda.get_device_name(0), wp.__version__)"
+```
+
+## pip or uv
+
+Run one of these in the repository, after the clone and the submodule step of the README:
+
+```bash
+pip install -r requirement.txt     # the packages of environment.yml, in your own Python environment
+uv sync --frozen                   # the versions pinned in uv.lock, Python 3.12 or later
+```
+
+Packages in `~/.local` can hide the ones of the environment. `PYTHONNOUSERSITE=1` prevents that; the conda environment sets it.
+The PyTorch wheel brings its own CUDA runtime, so no CUDA toolkit is needed.
+
+## Hand meshes
+
+The Sharpa, Shadow and Allegro hands use meshes of the submodule `third_party/mujoco_menagerie`. The other hands do not need it.
+
+## Robot-arm trajectories
+
+Only `op=traj`, for a UR10e arm with the Shadow hand, uses BODex. It needs a full CUDA toolkit and git-lfs:
+
+```bash
+git submodule update --init third_party/BODex
+cd third_party/BODex
+git lfs pull
+pip install -e . --no-build-isolation
+ln -s ../../../../../../assets/object src/curobo/content/assets/object
+```
+
+These are the steps of the [original repository](https://github.com/JYChen18/Dexonomy#installation).

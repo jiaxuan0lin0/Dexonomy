@@ -1,16 +1,11 @@
 # Manifest production
 
-This workflow refines one fixed list of initializations, the *manifest*, on all GPUs of one node. Every GPU gets its own part
-of the list. It uses the `sharpa` hand. For runs that grow their templates over several epochs, use
-[family production](FAMILY_PRODUCTION.md).
-
-```text
-initialize → build the manifest → split it → refine → evaluate → verify → merge → verify
-```
+This guide is for refining one fixed list of initializations, the *manifest*, on all GPUs of one Slurm node, with the `sharpa`
+hand. For grasp types that grow over several epochs, use [family production](FAMILY_PRODUCTION.md).
 
 ## Run it
 
-As a batch job, submitted from the repository root with the environment activated:
+Submit from the repository root with the environment activated:
 
 ```bash
 mkdir -p output/slurm_logs
@@ -19,14 +14,14 @@ sbatch --job-name=my_run --partition=<partition> --time=<limit> --nodes=1 --ntas
   --wrap='tools/manifest/run_multi_gpu_from_scratch.sh my_run 4'
 ```
 
-The arguments are the name of the run and the number of GPUs, which must be the number the job got. Use a new name for every
-independent run. In an interactive allocation, call the script directly.
+The arguments are the name of the run and the number of GPUs of the job. Use a new name for every independent run. The script
+initializes, writes the manifest, splits it, refines, evaluates, merges and checks the result. In an interactive allocation, call
+it directly.
 
-Do not call it from a login node after `salloc`: the script reads and hashes all initializations in the shell that calls it.
-Every other step runs on the compute node through `srun`.
-
-If the manifest exists already, the script skips the initialization. If you made the initializations and the manifest yourself,
-call `tools/manifest/run_multi_gpu_production.sh my_run 4`.
+- If the manifest exists already, the script skips the initialization.
+- If you made the initializations and the manifest yourself, call `tools/manifest/run_multi_gpu_production.sh my_run 4`.
+- The same command with the same name resumes a run and reuses the finished steps. A part whose refinement was interrupted starts
+  again, so split a large job into manifests of 50,000 to 100,000 inputs, each with its own run name.
 
 ## Settings
 
@@ -34,39 +29,34 @@ All settings are environment variables. Relative paths start at the repository r
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `SOURCE_SAVE_DIR` | `output/production_source` | Where the initialization step writes |
-| `SOURCE_INIT_ROOT` | `$SOURCE_SAVE_DIR/init_data` | Root of the paths in the manifest |
-| `INIT_N_CFG` | `100` | Scene configurations per epoch and template, or `all` |
+| `INIT_N_CFG` | `100` | Scene configurations per epoch and grasp type, or `all` |
 | `INIT_WORKERS_PER_GPU` | `4` | Data-loading processes of the initialization |
+| `WORKERS_PER_GPU` | `12` | Refinement and evaluation processes per GPU |
+| `CPUS_PER_GPU` | physical cores of the job / GPUs | `--cpus-per-task` of each GPU task |
+| `MESH_CACHE_SIZE` | `32` | Object meshes each process keeps on the GPU |
+| `DEXONOMY_UTILITY_CPUS` | `4` | CPUs of the splitting, checking and merging steps |
+| `SOURCE_SAVE_DIR` | `output/production_source` | Where the initialization writes |
+| `SOURCE_INIT_ROOT` | `$SOURCE_SAVE_DIR/init_data` | Root of the paths in the manifest |
 | `MANIFEST` | `manifests/all.json` | The input list |
 | `MANIFEST_SHARD_DIR` | `manifests/<run>` | The parts, `gpu_0.json` and so on |
-| `WORKERS_PER_GPU` | `12` | Refinement and evaluation processes per GPU |
-| `MESH_CACHE_SIZE` | `32` | Object meshes each process keeps on the GPU |
-| `CPUS_PER_GPU` | physical cores of the job / GPUs | `--cpus-per-task` of each GPU task |
-| `DEXONOMY_UTILITY_CPUS` | `4` | CPUs of the splitting, verifying and merging steps |
 | `DEXONOMY_SAVE_ROOT` | `output/production_runs` | Where the runs are written |
 | `DEXONOMY_PYTHON`, `DEXONOMY_DEXRUN` | `python`, `dexrun` | Programs, if the environment is not activated |
 | `DEXONOMY_REPO_ROOT` | the scripts' own repository | The repository |
 
-The number of initializations is at most templates × epochs × configurations × 10. With the 33 templates, the ten epochs of
-`op.epoch` and `INIT_N_CFG=100` that is 330,000 files. `INIT_N_CFG=all` creates tens of millions; use it only on purpose.
+`INIT_N_CFG=100` gives at most 330,000 initializations (33 grasp types, ten epochs, ten results for each configuration). `all`
+gives tens of millions; use it only on purpose.
 
-Split a large job into several manifests of 50,000 to 100,000 inputs, each with its own run name. An interrupted refinement
-starts its part again from the beginning, so small manifests lose less.
+`SOURCE_INIT_ROOT` and `DEXONOMY_SAVE_ROOT` must be on the same file system, because the files are hard-linked.
 
-`SOURCE_INIT_ROOT` and the output must be on the same file system, because the files are hard-linked, not copied.
-
-## The steps one by one
-
-Initialize with all GPUs of an allocation, then list the results:
+## Your own manifest
 
 ```bash
-tools/manifest/run_multi_gpu_initialization.sh output/production_source 4 100
+tools/manifest/run_multi_gpu_initialization.sh output/production_source 4 100      # folder, GPUs, INIT_N_CFG
 python tools/manifest/build_init_manifest.py --source-root output/production_source/init_data --output manifests/all.json
 ```
 
-The manifest holds one path per initialization, relative to `SOURCE_INIT_ROOT`, with its checksum. An existing manifest is
-never overwritten.
+Run both on a compute node; the second one reads all files. An existing manifest is never overwritten. It lists every
+initialization, relative to `SOURCE_INIT_ROOT`, with its checksum:
 
 ```json
 {"schema_version": 1, "entries": [{"path": "1_Large_Diameter/<object>/floating/<scene>/0_0_grasp.npy", "sha256": "..."}]}
@@ -74,17 +64,23 @@ never overwritten.
 
 It is not `assets/object/DGN_5k/valid_split/all.json`, which lists objects.
 
-`shard_manifest.py` then splits the manifest. It keeps inputs with the same object mesh, scale and pose together, so that they
-share the mesh cache, and balances the parts. The split is deterministic. `verify_manifest_shards.py` checks that the parts
-together are exactly the manifest, also when they exist from an earlier run.
+The refinement settings are fixed in `tools/manifest/run_multi_gpu_production_shard.sh`.
 
-Each GPU task sees one GPU as `cuda:0` and works on its own part; the tasks do not communicate. The refinement settings are
-fixed in `run_multi_gpu_production_shard.sh`:
+## Results
 
-```text
-worker_pool_mode=isolated_per_gpu   mesh_query_backend=warp_raw   mesh_task_schedule=unordered
-qp_backend=clarabel_cpu   runtime_backend=exact_cache
-step=100   substep=10   step_obj=1   step_hand=1   rho_admm=1e3   lr_obj=2e-4
+`output/production_runs/<run>/merged/` holds `init_data`, `grasp_data` and `succ_grasp` of all GPUs, and `shards/gpu_<n>/` the
+output of each one. The script stops at a missing input, a duplicate, an empty file or a wrong checksum. Not every input gives a
+valid grasp, so the last two folders hold fewer files:
+
+```bash
+for d in init_data grasp_data succ_grasp; do
+  echo "$d $(find output/production_runs/<run>/merged/$d -name '*.npy' | wc -l)"
+done
 ```
 
-The last step merges the parts and verifies the result. See [outputs and resume](OUTPUTS.md).
+Images of successful grasps, one for each of `--count` grasp types, rendered on a GPU node without a display:
+
+```bash
+python tools/viz/render_sharpa_grasp_gallery.py --input-root output/production_runs/<run>/merged/succ_grasp \
+  --count 30 --output-dir output/visualization/gallery
+```
