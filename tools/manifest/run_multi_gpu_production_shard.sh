@@ -60,6 +60,7 @@ if [[ "$mode" == grasp ]]; then
   command=("$dexrun_bin" op=grasp_admm hand=sharpa "save_dir=$shard_root" skip_done=true
     strict_worker_errors=true
     op.grasp.device=cuda 'op.grasp.gpus=[0]' "op.grasp.process_per_gpu=$workers"
+    op.grasp.worker_pool_mode=isolated_per_gpu
     op.grasp.mesh_query_backend=warp_raw "op.grasp.mesh_cache_size=$cache_size"
     op.grasp.mesh_task_schedule=unordered
     op.grasp.qp_backend=clarabel_cpu op.grasp.runtime_backend=exact_cache
