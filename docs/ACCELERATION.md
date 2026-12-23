@@ -1,6 +1,6 @@
 # GPU acceleration design
 
-The production configuration reduces the same 10k workload from 2984 s to 423 s through three complementary engineering changes: GPU object-mesh queries, multi-GPU task parallelism, and caching of static QP data. The measured 4×H200 configuration delivers roughly seven times the throughput of the upstream-style baseline without replacing GraspADMM, Clarabel, or MuJoCo.
+[Manifest production](MANIFEST_PRODUCTION.md) on four H200 GPUs reduces a workload of 10,000 inputs from 2984 s to 423 s, about seven times the throughput of the upstream-style baseline. Three changes do this: GPU object-mesh queries, multi-GPU task parallelism, and caching of static QP data. [Family production](FAMILY_PRODUCTION.md) adds more worker processes per GPU, GPU sharing through CUDA MPS and node-local input files (section 4); the same node type then refines more than 170 inputs per second. GraspADMM, Clarabel and MuJoCo stay in place.
 
 ## Design boundary
 
@@ -65,40 +65,42 @@ This narrow scope removes only redundant work. P/q/G/h bytes, Clarabel status an
 
 ## 4. Node-level family production
 
-A catalog epoch of one family is a strict init → grasp → eval barrier over
-34,182 scene configurations (341,820 init records). The original family runner
-assigned whole templates to GPUs round-robin, so a single family initialized on
-one GPU while the others idled, and every stage opened its small input files
-over NFS. `tools/production/run_family.py` changes only execution:
+An epoch of one family initializes, refines and evaluates all scene
+configurations, one stage after the other. If a whole template goes to one GPU,
+the other GPUs idle during initialization, and every stage opens its many small
+input files over NFS. `tools/production/run_family.py` changes only execution:
 
 - **Init on every GPU.** `op.object.batch_shard_index/count` gives each process
   every n-th batch. Batch membership, the batch sample key, and all derived
   seeds are unchanged, so the union of the shards is byte-identical to one
-  unsharded process (800 records compared with the epoch-1 catalog).
+  unsharded process (checked on 800 records).
 - **Workers sized by the allocation.** Grasp runs `(CPUs − 8) / GPUs` workers
-  per GPU (30 on crane7) under one CUDA MPS daemon; eval runs about one process
-  per CPU. A larger scene window (4096) shortens the idle tail at window ends.
+  per GPU (30 with 128 CPUs and four GPUs) under one CUDA MPS daemon; eval runs
+  about one process per CPU. A larger scene window (4096) shortens the idle tail
+  at window ends.
 - **No small-file traffic on NFS.** The conda environment, the object/hand
   assets, and the code are unpacked on local NVMe and bind-mounted back at their
   original paths. Python imports alone cost about 29,000 file system calls per
   process; the asset tree has 185,534 files.
 
-Family 32, epoch 2 on crane7 (4× H200, 128 CPUs), compared with the same
-family's epoch 1 on one H100 slot (1 GPU, 32 CPUs, 24 grasp workers):
+One epoch of one family on a node with 4× H200 and 128 CPUs, compared with an
+epoch of the same family on 1× H100, 32 CPUs and 24 grasp workers. Both epochs
+have the same number of init records; the node-level run evaluated 10% more
+grasps:
 
-| Stage | Before | Node-level runner |
+| Stage | One GPU | Node-level runner |
 |---|---:|---:|
-| Init (341,820 records) | 2 h 27 min | 17.4 min |
-| Grasp (341,820 inputs) | 2 h 52 min | 33.1 min (177 inputs/s) |
-| Eval | 66 min (212,572 grasps) | 15.4 min (232,770 grasps) |
+| Init | 2 h 27 min | 17.4 min |
+| Grasp | 2 h 52 min | 33.1 min (177 inputs/s) |
+| Eval | 66 min | 15.4 min |
 | Whole epoch | > 6 h | 67.8 min |
 
 During grasp the node runs at about 93% CPU and 97–99% utilization on all four
 GPUs, with roughly 1 GB of device memory per worker.
 
-## Overall performance
+## Overall performance of manifest production
 
-The three optimizations act at different levels. Warp shortens high-frequency geometry work within each input, sharding increases parallelism across inputs, and `exact_cache` removes static overhead around every QP call. Their gains share CPU, GPU, and I/O resources and should not be added arithmetically.
+The first three optimizations act at different levels. Warp shortens high-frequency geometry work within each input, sharding increases parallelism across inputs, and `exact_cache` removes static overhead around every QP call. Their gains share CPU, GPU, and I/O resources and should not be added arithmetically.
 
 | Version | GPUs | Workers/GPU | 10k time | Throughput | Relative to baseline |
 |---|---:|---:|---:|---:|---:|
@@ -140,4 +142,4 @@ MuJoCo and Clarabel remain constrained by CPU capacity. Before introducing a new
 
 ## Scale estimates
 
-At 23.641 inputs/s, linear projection gives approximately 11.75 hours for one million inputs and 4.90 days for ten million. This excludes queueing, retries, and storage saturation. Production datasets should be split into chunks of roughly 500,000 to one million inputs, each with its own manifest, run name, and merged output.
+At the 23.641 inputs/s of manifest production, linear projection gives approximately 11.75 hours for one million inputs and 4.90 days for ten million. This excludes queueing, retries, and storage saturation. [Manifest production](MANIFEST_PRODUCTION.md#settings) says how to split such a job.
