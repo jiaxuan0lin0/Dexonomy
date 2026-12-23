@@ -49,6 +49,10 @@ def main() -> None:
     src = dict(np.load(args.source / "shard_000.npz", allow_pickle=False))
     meta = json.loads((args.source / "meta.json").read_text())
     rf = dict(np.load(args.refined, allow_pickle=False))
+    if str(rf["mode"]) == "evolve":  # its last round's choice (e<round>_*), under the names of the other modes
+        last = max(k[:3] for k in rf if k.startswith("e") and k[1].isdigit())
+        rf |= {k[3:]: v for k, v in rf.items() if k.startswith(last)}
+        rf["chosen_family"] = np.array(["", "v1", "v2", "evo"])[rf["chosen_family"]]
     N = len(src["object_index"])
     rows = rf["row"]
     if len(np.unique(rows)) != len(rows) or rows.min() < 0 or rows.max() >= N:
