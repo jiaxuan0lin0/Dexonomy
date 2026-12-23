@@ -25,6 +25,19 @@ The PyTorch wheel brings its own CUDA runtime, so no CUDA toolkit is needed.
 
 The Sharpa, Shadow and Allegro hands use meshes of the submodule `third_party/mujoco_menagerie`. The other hands do not need it.
 
+## Run the tests
+
+```bash
+pip install pytest
+python -m pytest tests
+```
+
+They take about a minute and need no GPU. `test_hostile_body_error_cannot_be_replaced_by_flush_diagnostics` is known to fail.
+
+## Build the hands
+
+`tools/hands/` holds the scripts that made the `sharpa_rl` and Wuji hands; each explains its use in its first lines.
+
 ## Robot-arm trajectories
 
 Only `op=traj`, for a UR10e arm with the Shadow hand, uses BODex. It needs a full CUDA toolkit and git-lfs:
