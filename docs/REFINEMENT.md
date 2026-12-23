@@ -35,6 +35,25 @@ change there.
 fingers, and the feed-forward joint torques that hold the object. A grasp without a valid candidate keeps its source values,
 with `dexo_success` false. Dexecute then tests every grasp in its own simulator and replaces the ones that slip.
 
+## Other candidates
+
+`union` and `evolve` also write `OUT/refined/candidates.npz`, with one row per valid candidate. If the best candidate of a
+grasp slips in the simulator, another one can take its place. The file adds about half to the search time; `--winner-only` skips
+it.
+
+| Array | Contents |
+|---|---|
+| `row` | The source grasp |
+| `hand_rad`, `palm_position_object_m`, `palm_quaternion_object_xyzw` | The grasp |
+| `pregrasp_rad` | The hand with slightly opened fingers |
+| `tau_qp`, `tau_cells` | Joint torques that load every contact, or the least that hold the object |
+| `alpha` | How many times the object's weight the hand can hold, at nominal mass and friction, 10 at most |
+| `palm_deviation` | Distance of the palm from the source grasp, millimetres plus degrees |
+
+If no candidate of a grasp holds, search it again with other random numbers: put its start file `row_XXXX.npy` into a folder of
+its own and give `run` that folder as `--init`, `--seed 1` and a new `--output`. The seed is stored with the result. The default,
+0, always repeats the same search.
+
 ## What a refined grasp fulfils
 
 - The hand holds the object against its own weight in six directions, with every joint torque inside the actuator's limit. The

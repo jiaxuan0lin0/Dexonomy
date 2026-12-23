@@ -76,6 +76,9 @@ FREE_SLIDES_M = (0.005, 0.010, 0.020, 0.030, 0.050)  # free: a finger's contact 
 FREE_PALM = ((0.0, 0.0), (0.005, 5.0), (0.015, 15.0), (0.030, 30.0))  # free: palm start offsets (m, deg) up to
 FREE_CANDIDATES = 80  # free: target set x slide x palm candidates per grasp (plus the source grasp and plain closing)
 FREE_BACKOFF_M = 0.005  # free: every other candidate starts with the palm backed off this far from the object
+# union / evolve: the arrays of candidates.npz and the shape of one row
+CANDIDATE_FIELDS = {"hand_rad": (22,), "palm_position_object_m": (3,), "palm_quaternion_object_xyzw": (4,),
+                    "tau_qp": (22,), "tau_cells": (22,), "alpha": (), "palm_deviation": (), "pregrasp_rad": (22,)}
 EXTRA_SEARCH = 0.04  # init: a non-contact finger's alternative target, its DP's closest object point within 40 mm
 
 
@@ -448,9 +451,21 @@ def pregrasp(env, info, qpos: np.ndarray, g: dict) -> tuple[np.ndarray, np.ndarr
     hand = base.copy()
     t_out = np.zeros(len(phy.FINGERS))
 
+    margin = 0.02  # finger_separations' margin: MuJoCo's distances change slightly with it
+    env.set_obj_margin(margin, temporal=True)
+
     def probe(h: np.ndarray, f: int) -> tuple[float, bool]:
-        env.reset_qpos(np.concatenate([qpos[:7], np.clip(h, lo_lim, hi_lim)]))
-        return float(finger_separations(env, info)[f]), self_penetration(env) <= REAL_SELF_PEN_TOL
+        """``finger_separations``[f] and the self-penetration test at a hand, from the kinematics and one collision pass:
+        full mj_forward steps would take most of the search's time here."""
+        m, d = env._model, env._data
+        d.qpos[:29] = np.concatenate([qpos[:7], np.clip(h, lo_lim, hi_lim)])
+        mujoco.mj_kinematics(m, d)
+        mujoco.mj_collision(m, d)
+        g1, g2, dist = d.contact.geom1, d.contact.geom2, d.contact.dist
+        hand1, hand2 = info.geom_is_hand[g1], info.geom_is_hand[g2]
+        to_object = ((info.geom_finger[g1] == f) & info.geom_is_obj[g2]) | ((info.geom_finger[g2] == f) & info.geom_is_obj[g1])
+        sep = float(dist[to_object].min(initial=margin))
+        return sep, bool((-dist[hand1 & hand2].astype(np.float32) <= REAL_SELF_PEN_TOL).all())
 
     for f, joints in enumerate(FINGER_JOINTS):  # five fingers
         generic = np.zeros(22)
@@ -487,6 +502,7 @@ def pregrasp(env, info, qpos: np.ndarray, g: dict) -> tuple[np.ndarray, np.ndarr
         if t > 0:
             hand[joints] = base[joints] + t * directions[di][joints]
         t_out[f] = t if (t == 0 or directions[di] is not generic) else -t
+    env.set_obj_margin(env._cfg.obj_margin, temporal=True)
     hand = np.clip(hand, lo_lim, hi_lim)
     env.reset_qpos(np.concatenate([qpos[:7], hand]))
     self_pen = self_penetration(env)
@@ -637,6 +653,21 @@ def finish_choice(env, info, g: dict, best: dict, cells: list[dict], masses: lis
             "links_lost": len(set(g["shard_links"]) - set(links)), **moved, **slots}
 
 
+def candidate_rows(env, info, g: dict, evals: list[dict], cells: list[dict], masses: list[float],
+                   com: np.ndarray) -> dict:
+    """The CANDIDATE_FIELDS of every valid candidate of a source row, in the order of the search. ``alpha`` is the load
+    factor at the nominal mass and friction x1, which no cell of the grid need have."""
+    rows = []
+    for e in evals:  # a row's candidates (some 100)
+        if not e["ok"]:
+            continue
+        fin = finish_choice(env, info, g, e, cells, masses, com)  # leaves the env at the candidate's pose
+        cs = sc.contact_set(env, info, sc.raw_contacts(env, info, CONTACT_THRE))
+        load, _ = solve(cs, com, "load", g["mass_nominal_kg"], 1.0)
+        rows.append(fin | {"alpha": load.alpha if load.feasible else 0.0, "palm_deviation": e["dev"]})
+    return {k: np.array([r[k] for r in rows], np.float32).reshape(-1, *shape) for k, shape in CANDIDATE_FIELDS.items()}
+
+
 def contact_fingers(env, info) -> int:
     """The number of fingers (not the palm) in contact within CONTACT_THRE."""
     return len({phy.finger_of_link(c["link"]) for c in sc.raw_contacts(env, info, CONTACT_THRE)} - {-1})
@@ -648,11 +679,17 @@ def pose_deviation(qpos: np.ndarray, q_src: np.ndarray) -> float:
     return 1e3 * float(np.linalg.norm(qpos[:3] - q_src[:3])) + np.degrees(turn)
 
 
-def cells_candidates(env, info, g: dict, cells, masses, com, n_candidates: int) -> list[dict]:
+def candidate_rng(stream: int, row: int, seed: int) -> np.random.Generator:
+    """The random numbers of one candidate generator (``stream``) for one source row. Seed 0 draws as before there was a
+    seed; any other seed is mixed in, not added: row + seed would repeat the draws of another row."""
+    return np.random.default_rng(stream + row if seed == 0 else np.random.SeedSequence((stream, row, seed)))
+
+
+def cells_candidates(env, info, g: dict, cells, masses, com, n_candidates: int, seed: int) -> list[dict]:
     """v1's candidates (run_cells_one): the source pose, the springs to its own targets, the springs to targets slid
     3 / 6 / 10 mm; the source's required fingers must touch."""
     cfg = MODES["realistic"]
-    rng = np.random.default_rng(1000 + int(g["row"]))
+    rng = candidate_rng(1000, int(g["row"]), seed)
     evals = []
     for k in range(n_candidates + 2):  # candidate 0: init pose, 1: own targets, then slid targets
         env.reset_qpos(g["grasp_qpos"][0].astype(np.float64))
@@ -672,11 +709,11 @@ def cells_candidates(env, info, g: dict, cells, masses, com, n_candidates: int) 
     return evals
 
 
-def free_candidates(env, info, g: dict, cells, masses, com, n_candidates: int, min_fingers: int = 0) -> list[dict]:
+def free_candidates(env, info, g: dict, cells, masses, com, n_candidates: int, min_fingers: int, seed: int) -> list[dict]:
     """v2's candidates (run_free_one's docstring): from the open source pregrasp, no required contact set."""
     g = g | {"required_cbody": []}  # no required contact set
     cfg = MODES["realistic"]
-    rng = np.random.default_rng(3000 + int(g["row"]))
+    rng = candidate_rng(3000, int(g["row"]), seed)
     q_grasp = g["grasp_qpos"][0].astype(np.float64)
     com_ = com
     env.reset_qpos(q_grasp)
@@ -814,7 +851,7 @@ def run_evolve_one(param) -> dict:
     the incumbent stays in the pool, so the model score never falls. Outputs: the best of epochs EVO_REPORT (prefix
     e<epoch>_), per-epoch best scores and CPU seconds, the union candidates' records (saturation, spring steps), and
     the failing cells' diagnosis at the epoch-0 and last-epoch choices."""
-    path, mode, cells, cell_masses, (n_v1, n_v2) = param
+    path, mode, cells, cell_masses, (n_v1, n_v2), seed, keep_all = param
     t0 = time.time()
     try:
         g = np.load(path, allow_pickle=True).item()
@@ -824,9 +861,9 @@ def run_evolve_one(param) -> dict:
         com = np.asarray(g["ext_center"], np.float64)
         masses = cell_masses[g["object_key"]]
         q_src = g["grasp_qpos"][0].astype(np.float64)
-        rng = np.random.default_rng(5000 + int(g["row"]))
-        pool = cells_candidates(env, info, g, cells, masses, com, n_v1)
-        pool += free_candidates(env, info, g, cells, masses, com, n_v2, MIN_CONTACT_FINGERS)
+        rng = candidate_rng(5000, int(g["row"]), seed)
+        pool = cells_candidates(env, info, g, cells, masses, com, n_v1, seed)
+        pool += free_candidates(env, info, g, cells, masses, com, n_v2, MIN_CONTACT_FINGERS, seed)
         union = list(pool)
         key = lambda e: (round(e["score"], 6), -e["dev"], e["margin"])  # noqa: E731
         for e in pool:
@@ -878,6 +915,8 @@ def run_evolve_one(param) -> dict:
                 d = diagnose_cells(cs, com, cells, masses, fin["cell_alpha"])
                 out[f"e{e}_diag_class"], out[f"e{e}_diag_relaxed_alpha"] = d["class"], d["relaxed_alpha"]
                 out[f"e{e}_n_contacts"], out[f"e{e}_n_fingers"] = len(cs), contact_fingers(env, info)
+        if keep_all:
+            out["candidate_rows"] = candidate_rows(env, info, g, pool, cells, masses, com)
         out["seconds"] = time.time() - t0
         return out
     except Exception:  # one grasp's failure is recorded, the batch continues
@@ -889,7 +928,7 @@ def run_union_one(param) -> dict:
     """The union (coordinator 12-18): v1's 26 candidates (source fingers kept) and v2's 82 (Dexonomy-native freedom,
     at least MIN_CONTACT_FINGERS fingers in contact) per row, one 3 x 3 objective; ties go to the smaller palm deviation
     from the source grasp, then the margin: a row moves only where the model sees a gain."""
-    path, mode, cells, cell_masses, (n_v1, n_v2) = param
+    path, mode, cells, cell_masses, (n_v1, n_v2), seed, keep_all = param
     t0 = time.time()
     try:
         g = np.load(path, allow_pickle=True).item()
@@ -899,8 +938,8 @@ def run_union_one(param) -> dict:
         com = np.asarray(g["ext_center"], np.float64)
         masses = cell_masses[g["object_key"]]
         q_src = g["grasp_qpos"][0].astype(np.float64)
-        ev1 = cells_candidates(env, info, g, cells, masses, com, n_v1)
-        ev2 = free_candidates(env, info, g, cells, masses, com, n_v2, MIN_CONTACT_FINGERS)
+        ev1 = cells_candidates(env, info, g, cells, masses, com, n_v1, seed)
+        ev2 = free_candidates(env, info, g, cells, masses, com, n_v2, MIN_CONTACT_FINGERS, seed)
         evals = ev1 + ev2
         for e in evals:  # the tie-break
             e["dev"] = pose_deviation(e["qpos"], q_src)
@@ -919,6 +958,8 @@ def run_union_one(param) -> dict:
                "missing_links": len(g["missing_links"]), "shard_links": ";".join(g["shard_links"]),
                "palm_deviation": best["dev"]}
         out |= finish_choice(env, info, g, best, cells, masses, com)
+        if keep_all:
+            out["candidate_rows"] = candidate_rows(env, info, g, evals, cells, masses, com)
         out["seconds"] = time.time() - t0
         return out
     except Exception:  # one grasp's failure is recorded, the batch continues
@@ -934,7 +975,7 @@ def run_free_one(param) -> dict:
     candidates also an alternative target per finger that did not touch (its DP's closest object point), each finger's
     targets slid together by up to FREE_SLIDES_M. Scored with all actual contacts; no region limit (user 12-18).
     Candidate 0 is the source grasp itself, 1 the plain closing onto the source targets. Best (score, then margin)."""
-    path, mode, cells, cell_masses, n_candidates = param
+    path, mode, cells, cell_masses, n_candidates, seed, _ = param
     t0 = time.time()
     try:
         g = np.load(path, allow_pickle=True).item()
@@ -944,7 +985,7 @@ def run_free_one(param) -> dict:
         info = sc.HandInfo(env._model)
         com = np.asarray(g["ext_center"], np.float64)
         masses = cell_masses[g["object_key"]]
-        rng = np.random.default_rng(3000 + int(g["row"]))
+        rng = candidate_rng(3000, int(g["row"]), seed)
         q_grasp = g["grasp_qpos"][0].astype(np.float64)
         env.reset_qpos(q_grasp)
         cbody = list(g["hand_cbody"]) + list(g["extra_cbody"])
@@ -1007,7 +1048,7 @@ def run_cells_one(param) -> dict:
     """The 3 x 3 cell objective: candidates that keep the grasp's contact links (its contact semantics): the init pose,
     the springs to its own targets, and the springs to targets slid along the surface by up to 3 / 6 / 10 mm; each
     candidate that passes the realistic filters is scored by ``cell_program``; the best (score, then margin) wins."""
-    path, mode, cells, cell_masses, n_candidates = param
+    path, mode, cells, cell_masses, n_candidates, seed, _ = param
     t0 = time.time()
     try:
         g = np.load(path, allow_pickle=True).item()
@@ -1016,7 +1057,7 @@ def run_cells_one(param) -> dict:
         info = sc.HandInfo(env._model)
         com = np.asarray(g["ext_center"], np.float64)
         masses = cell_masses[g["object_key"]]
-        rng = np.random.default_rng(1000 + int(g["row"]))
+        rng = candidate_rng(1000, int(g["row"]), seed)
         evals = []
         for k in range(n_candidates + 2):  # candidate 0: init pose, 1: own targets, then slid targets
             env.reset_qpos(g["grasp_qpos"][0].astype(np.float64))
@@ -1080,7 +1121,7 @@ def run(args) -> None:
         cell_masses = {Path(f).stem: o["mass_mid_kg"] for f, o in grid["objects"].items()}
         n_cand = {"cells": args.candidates, "free": FREE_CANDIDATES, "union": (CELL_CANDIDATES, FREE_CANDIDATES),
                   "evolve": (CELL_CANDIDATES, FREE_CANDIDATES)}[args.mode]
-        params = [(p, args.mode, grid["cells"], cell_masses, n_cand) for p in paths]
+        params = [(p, args.mode, grid["cells"], cell_masses, n_cand, args.seed, not args.winner_only) for p in paths]
     else:
         params = [(p, args.mode) for p in paths]
     with multiprocessing.Pool(args.workers) as pool:
@@ -1090,14 +1131,19 @@ def run(args) -> None:
         print(f"[run] row {r['row']} failed:\n{r['error']}")
     good = [r for r in res if r["ok"]]
     args.output.mkdir(parents=True, exist_ok=True)
+    if args.mode in ("union", "evolve") and not args.winner_only:
+        cand = [r.pop("candidate_rows") for r in good]
+        np.savez_compressed(args.output / "candidates.npz", row=np.repeat([r["row"] for r in good], [len(c["alpha"]) for c in cand]),
+                            **{k: np.concatenate([c[k] for c in cand]) for k in CANDIDATE_FIELDS}, seed=args.seed)
     keys = [k for k in good[0] if k not in ("ok", "mode")]
     arrays = {}
     for k in keys:
         vals = [r[k] for r in good]
         arrays[k] = np.asarray(vals) if not isinstance(vals[0], str) else np.asarray(vals, dtype=str)
-    np.savez_compressed(args.output / "refined.npz", **arrays, mode=args.mode, effort_bound=phy.EFFORT_BOUND_NM)
+    np.savez_compressed(args.output / "refined.npz", **arrays, mode=args.mode, seed=args.seed,
+                        effort_bound=phy.EFFORT_BOUND_NM)
     wall = time.time() - t0
-    summary = {"mode": args.mode, "grasps": len(res), "errors": len(bad), "wall_s": round(wall, 1),
+    summary = {"mode": args.mode, "seed": args.seed, "grasps": len(res), "errors": len(bad), "wall_s": round(wall, 1),
                "cpu_s": round(float(sum(r["seconds"] for r in res)), 1), "workers": args.workers}
     for k in ("limit_ok", "collision_ok", "contact_ok", "qp_ok", "accepted", "orig_qp_ok", "feasible_A", "feasible_N"):
         if k in arrays:
@@ -1176,6 +1222,8 @@ def main() -> None:
     p.add_argument("--cells", type=Path, default=None, help="cells mode: the 3 x 3 grid (export_cells.py)")
     p.add_argument("--candidates", type=int, default=CELL_CANDIDATES, help="cells mode: slid-target candidates")
     p.add_argument("--spring-steps", type=int, default=SPRING_STEP, help="the spring closing's step cap (op/grasp.yaml: 20)")
+    p.add_argument("--seed", type=int, default=0, help="another seed draws other candidates (cells, free, union, evolve)")
+    p.add_argument("--winner-only", action="store_true", help="union, evolve: do not write candidates.npz (faster)")
     p.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     build_init(args) if args.cmd == "init" else run(args)
