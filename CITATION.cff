@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: If you use this software, please cite the Dexonomy paper.
+title: Dexonomy
+type: software
+authors: &authors
+  - given-names: Jiayi
+    family-names: Chen
+  - given-names: Yubin
+    family-names: Ke
+  - given-names: Lin
+    family-names: Peng
+  - given-names: He
+    family-names: Wang
+license: CC-BY-NC-4.0
+url: https://pku-epic.github.io/Dexonomy/
+preferred-citation:
+  type: conference-paper
+  title: "Dexonomy: Synthesizing All Dexterous Grasp Types in a Grasp Taxonomy"
+  authors: *authors
+  collection-title: "Proceedings of Robotics: Science and Systems"
+  year: 2025
+  doi: 10.15607/RSS.2025.XXI.105
+  url: https://arxiv.org/abs/2504.18829
