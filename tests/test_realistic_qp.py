@@ -1,6 +1,8 @@
 """The realistic contact-force program on a two-finger pinch with a known answer; the training's collider classes
 and coverage maps applied in MuJoCo's body frames."""
 
+import unittest
+
 import mujoco
 import numpy as np
 
@@ -83,6 +85,8 @@ def test_training_classes_in_mujoco_body_frames():
         if model.geom_type[g] != mujoco.mjtGeom.mjGEOM_MESH:
             continue
         name = model.geom(g).name
+        if name.startswith("tool_"):  # the FR3 flange-to-palm tool is not a hand collider
+            continue
         shape = phy.shape_of_geom(name)
         assert shape["body"] == model.body(model.geom_bodyid[g]).name
         mesh = model.geom_dataid[g]
@@ -94,11 +98,14 @@ def test_training_classes_in_mujoco_body_frames():
         gap = np.linalg.norm(v_body[:, None] - ref[None], axis=-1).min(1).max()
         assert gap < 5e-5, (name, gap)
         classes.append((shape["class"], shape["cover_finger"] >= 0))
+    assert len(classes) == 56
     assert classes.count((phy.PAD, False)) == 5 and sum(c[1] for c in classes) == 5
 
 
+def load_tests(loader, tests, pattern):
+    """Run the plain test functions with ``python -m unittest``, like the other tests."""
+    return unittest.TestSuite(unittest.FunctionTestCase(f) for n, f in sorted(globals().items()) if n.startswith("test_"))
+
+
 if __name__ == "__main__":
-    for name, fn in list(globals().items()):
-        if name.startswith("test_"):
-            fn()
-            print("ok", name)
+    unittest.main()
