@@ -26,7 +26,8 @@ This repository is not an official upstream release. It changes execution backen
 | Path | Contents |
 |---|---|
 | `dexonomy/` | The library: init, GraspADMM, evaluation, MuJoCo environments, and `optimize_grasps.py` for refining given hand poses in-process. |
-| `assets/hand/` | Hand models and grasp templates: `sharpa`, `sharpa_rl` (the RL project's joint limits and drive gains; used for all new data), `wuji`, `wuji_left`, and the upstream hands. |
+| `dexonomy/realistic/` | Refinement of given Sharpa grasps with the contact physics of the RL training (see [below](#refining-grasps-with-the-training-physics)). |
+| `assets/hand/` | Hand models and grasp templates: `sharpa`, `sharpa_rl` (the RL project's joint limits and drive gains; used for all new data), `sharpa_hifi` (the official high-fidelity hand with 56 convex collision hulls and the training's contact settings), `wuji`, `wuji_left`, and the upstream hands. |
 | `tools/production/` | Template-family production: `run_family.py` with its epoch runner and template catalog, the node-local runtime, and campaign lanes, watchdog, and status. |
 | `tools/manifest/` | The manifest-sharded multi-GPU workflow described below. |
 | `tools/dataset/` | Export, check, and pack the RL training dataset. |
@@ -179,6 +180,45 @@ python dexonomy/visualize_obj.py output/sharpa_demo_sharpa/vis_3d/grasp
 `output/sharpa_demo_sharpa/init_data` contains initializations, while `grasp_data` contains optimized grasps. They are not interchangeable: `op.data=init` exports the initial pose, and `op.data=grasp` exports the final GraspADMM result.
 
 `dexrun` executes one operation at a time. `dexsyn_admm` is the full pipeline entry point that continuously connects initialization, GraspADMM, and evaluation; it is useful for a small number of templates. Large production runs use the manifest workflow below and do not rely on processes waiting on one another's logs.
+
+## Refining grasps with the training physics
+
+`dexonomy/realistic` takes existing Sharpa grasps and refines each of them with the contact physics that the reinforcement
+learning in [Dexecute](https://github.com/jiaxuan0lin0/dexecute) uses. The reference grasps of that project were made with it.
+
+What differs from the standard grasp stage:
+
+- **Hand:** the official high-fidelity hand (`assets/hand/sharpa_hifi`), mounted on the FR3 with its adapter. The adapter and the
+  last arm link must stay at least 3 mm away from the object.
+- **Contacts:** friction per surface (finger pad, skin, metal), torsion on the pads only, and the pad stiffness of the training.
+- **Goal:** the grasp must hold the object against its own weight in six directions, with every joint torque inside the
+  actuator's limit, for every pair of object mass and friction listed in `cells.json`.
+- **Output:** the grasp, an open pregrasp, and the feed-forward joint torques that hold the object.
+
+The inputs come from Dexecute: the source grasps (`shard_000.npz`), the object collision pieces (`objects/`) and the mass and
+friction pairs (`cells.json`).
+
+```bash
+# One start file per source grasp
+python -m dexonomy.realistic.refine init --shard SOURCE/shard_000.npz --objects INPUT/objects --source orig --output OUT/init
+# Search around every source grasp and keep the best candidate
+python -m dexonomy.realistic.refine run --init OUT/init --mode evolve --cells INPUT/cells.json \
+  --spring-steps 60 --workers "$(nproc)" --output OUT/refined
+# Write the result in the format of the source grasps
+python -m dexonomy.realistic.write_package --source SOURCE --refined OUT/refined/refined.npz --cells INPUT/cells.json \
+  --training-physics assets/hand/sharpa_hifi/training_physics --output OUT/package
+```
+
+| `--mode` | Candidates per grasp |
+|---|---|
+| `cells` | Keep the source contacts, slide them a little along the surface |
+| `free` | Free palm pose and contacts |
+| `union` | Both of the above |
+| `evolve` | `union`, then two more rounds around the best candidates |
+
+These steps run on the CPU. Dexecute then tests every result in its own simulator and replaces the ones that slip.
+
+If the training's contact settings change, export `assets/hand/sharpa_hifi/training_physics/` again from Dexecute before refining.
 
 ## Template-family production
 
