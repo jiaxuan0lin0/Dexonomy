@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One worker lane of a multi-family campaign: claim a family, run it to its epoch limit, repeat.
 
-    python tools/production/campaign_lane.py --campaign output/production/<campaign> --lane crane0
+    python tools/production/campaign_lane.py --campaign output/production/<campaign> --lane <lane>
 
 ``<campaign>/campaign.json`` names the families (in priority order) and the run_family arguments
 shared by all of them.  Claims live in ``<campaign>/queue``:
@@ -31,7 +31,7 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-PYTHON = "~/miniconda3/envs/dexonomy-gpu/bin/python"
+PYTHON = sys.executable
 QUICK_FAILURE_SECONDS = 15 * 60
 stop_requested = False
 child: subprocess.Popen | None = None
@@ -95,13 +95,13 @@ FOREIGN_GPU_MEMORY_MB = 2048
 def usable_gpus() -> tuple[list[int], int]:
     """Indices (into CUDA_VISIBLE_DEVICES) of allocated GPUs that no other process occupies.
 
-    Slurm can hand out a GPU that a process started outside Slurm already fills (crane1,
-    2026-11-09: two A5000s with 22 GB in use), and a CUDA context there fails at once.
+    Slurm can hand out a GPU that a process started outside Slurm already fills, and a CUDA
+    context there fails at once.
     Before each family the lane skips every allocated GPU with more than 2 GB in use.
 
-    nvidia-smi lists only the allocated GPUs where devices are constrained (crane1) but every
-    GPU of the node in the batch step elsewhere (crane6); then the allocated ones are found by
-    their global ids (SLURM_JOB_GPUS / SLURM_STEP_GPUS).  If the mapping is not certain, all
+    nvidia-smi lists only the allocated GPUs where Slurm constrains devices, but every GPU of
+    the node where it does not; then the allocated ones are found by their global ids
+    (SLURM_JOB_GPUS / SLURM_STEP_GPUS).  If the mapping is not certain, all
     visible GPUs are used, as without the check.
     """
     visible = [v for v in os.environ.get("CUDA_VISIBLE_DEVICES", "").split(",") if v != ""]

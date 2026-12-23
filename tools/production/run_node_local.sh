@@ -118,12 +118,14 @@ main() {
 
   if [[ ${DEXONOMY_NODE_LOCAL:-1} == 0 ]]; then
     log "staging disabled; running from shared storage"
-    setup_caches "${CONDA_PREFIX:-~/miniconda3/envs/dexonomy-gpu}"
+    local env_prefix
+    env_prefix=${CONDA_PREFIX:-$(python -c 'import sys; print(sys.prefix)')}
+    setup_caches "$env_prefix"
     exec "$@"
   fi
 
   [[ -f $bundles/current.env ]] || {
-    echo "no node cache archives at $bundles; run tools/production/build_node_cache.py on the storage node" >&2
+    echo "no node cache archives at $bundles; run tools/production/build_node_cache.py first" >&2
     exit 1
   }
   # shellcheck disable=SC1091

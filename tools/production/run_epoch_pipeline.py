@@ -78,9 +78,9 @@ INIT_SCRATCH_OWNER = ".dexonomy-init-owner.json"
 INIT_SCRATCH_OWNER_VERSION = 1
 INIT_SYNTHETIC_MARKER_KIND = "dexonomy_unselected_family_init_marker_v1"
 # Refuse to start another local small-file stage when the node root disk is
-# already close to exhaustion.  Slurm does not advertise/reserve TmpDisk on
-# the production cranes, so this is an infrastructure guard rather than part
-# of the scientific/resume identity.
+# already close to exhaustion.  Slurm need not advertise or reserve TmpDisk, so
+# this is an infrastructure guard rather than part of the scientific/resume
+# identity.
 LOCAL_SCRATCH_MIN_FREE_BYTES = 64 * 1024**3
 LOCAL_SCRATCH_MIN_FREE_INODES = 1_000_000
 # Unknown filesystems are rejected.  tmpfs/ramfs are deliberately absent: a

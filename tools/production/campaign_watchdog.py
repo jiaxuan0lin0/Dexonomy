@@ -15,6 +15,8 @@ Every ``--interval`` seconds it
 * writes ``watchdog/status.json`` and appends events (one line each) to ``watchdog/events.log``.
 
 Exits 0 once every family is done.  Runs as a small Slurm job (slurm/dexonomy_campaign_watchdog.sbatch).
+The lanes run in this repository with this script's Python environment (or DEXONOMY_ENV).  Their
+partition, time limit and resources are the ``sbatch`` options of each lane in ``campaign.json``.
 """
 
 from __future__ import annotations
@@ -244,7 +246,11 @@ class Watchdog:
     def submit(self, lane: dict) -> str:
         command = ["sbatch", "--parsable", f"--job-name={self.lane_job_name(lane['name'])}", *lane["sbatch"],
                    str(REPO / "slurm/dexonomy_campaign_lane.sbatch"), str(self.root), lane["name"]]
-        result = subprocess.run(command, capture_output=True, text=True, timeout=120)
+        LOGS.mkdir(parents=True, exist_ok=True)  # Slurm does not create the log folder
+        env = {**os.environ, "DEXONOMY_REPO_ROOT": str(REPO)}
+        env.setdefault("DEXONOMY_ENV", sys.prefix)
+        # The lane script's log path is relative to the submission directory.
+        result = subprocess.run(command, cwd=REPO, env=env, capture_output=True, text=True, timeout=120)
         if result.returncode != 0:
             self.event("ALERT", f"lane {lane['name']}: sbatch failed: {result.stderr.strip()}")
             return "?"

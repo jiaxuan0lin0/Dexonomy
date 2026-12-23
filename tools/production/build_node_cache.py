@@ -9,8 +9,8 @@ node once (one large sequential read per archive), unpacks them on local NVMe
 and bind-mounts them back over their original paths, so every path string the
 pipeline records or hashes stays identical.
 
-Run this on the storage node (where /data is a local disk) whenever the conda
-environment or the assets change.  Archives are content-addressed; the newest
+Run this whenever the conda environment or the assets change, best on the
+machine that has the shared storage as a local disk.  Archives are content-addressed; the newest
 set is published atomically in ``<out>/current.json``.  Standard library only.
 """
 
@@ -27,7 +27,7 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-DEFAULT_ENV = Path("~/miniconda3/envs/dexonomy-gpu")
+DEFAULT_ENV = os.environ.get("DEXONOMY_ENV") or os.environ.get("CONDA_PREFIX")
 
 # Read-only trees under the repository that stages open per sample.  Paths are
 # relative to the repository root and are bind-mounted back to the same place.
@@ -125,7 +125,12 @@ def _build_archive(
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--env", type=Path, default=DEFAULT_ENV, help="conda environment to archive")
+    parser.add_argument(
+        "--env",
+        type=Path,
+        default=DEFAULT_ENV,
+        help="conda environment to archive (default: $DEXONOMY_ENV or the activated one)",
+    )
     parser.add_argument("--repo", type=Path, default=REPO)
     parser.add_argument("--out", type=Path, default=REPO / "output" / "node_cache")
     parser.add_argument("--threads", type=int, default=min(16, os.cpu_count() or 1))
@@ -139,12 +144,14 @@ def main(argv=None) -> int:
     )
     args = parser.parse_args(argv)
 
-    env = args.env.resolve()
+    if args.only != "assets" and args.env is None:
+        parser.error("activate the conda environment or pass --env")
     repo = args.repo.resolve()
     current_path = args.out / "current.json"
     current = json.loads(current_path.read_text()) if current_path.is_file() else {}
 
     if args.only in (None, "env"):
+        env = args.env.resolve()
         print(f"Archiving environment {env} ...", flush=True)
         summary = _tree_summary(env.parent, [env.name], ())
         entry = _build_archive(

@@ -1,5 +1,6 @@
 import argparse
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -78,11 +79,11 @@ class UsableGpusTest(unittest.TestCase):
                 mock.patch.object(campaign_lane.subprocess, "run", return_value=result):
             return campaign_lane.usable_gpus()
 
-    def test_constrained_devices_crane1(self):
+    def test_listing_of_the_allocated_gpus_only(self):
         rows = [(i, 4) for i in range(5)] + [(5, 22326), (6, 21856)]
         self.assertEqual(self.run_with(rows, {"CUDA_VISIBLE_DEVICES": "0,1,2,3,4,5,6"}), ([0, 1, 2, 3, 4], 7))
 
-    def test_whole_node_listing_uses_slurm_global_ids_crane6(self):
+    def test_whole_node_listing_uses_slurm_global_ids(self):
         rows = [(i, 20000) for i in range(4)] + [(4, 4), (5, 22000), (6, 4), (7, 4)]
         env = {"CUDA_VISIBLE_DEVICES": "0,1,2,3", "SLURM_JOB_GPUS": "4,5,6,7"}
         self.assertEqual(self.run_with(rows, env), ([0, 2, 3], 4))
@@ -185,6 +186,22 @@ class WatchdogTest(unittest.TestCase):
             events = (root / "watchdog" / "events.log").read_text()
             self.assertIn("REQUEUE lane a job 700: progress 'epoch 0 eval 1928/7333' unchanged", events)
             self.assertIn("ALERT lane a job 700", events)
+
+    def test_submit_passes_the_repository_and_the_environment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lane = make_campaign(root)["lanes"][0]
+            args = argparse.Namespace(campaign=root)
+            result = mock.Mock(returncode=0, stdout="42\n")
+            with mock.patch.object(campaign_watchdog, "LOGS", root / "logs"), \
+                    mock.patch.dict(campaign_watchdog.os.environ, {"SBATCH_PARTITION": "p"}, clear=True), \
+                    mock.patch.object(campaign_watchdog.subprocess, "run", return_value=result) as run:
+                self.assertEqual(campaign_watchdog.Watchdog(args).submit(lane), "42")
+            self.assertEqual(run.call_args.kwargs["cwd"], campaign_watchdog.REPO)
+            self.assertEqual(run.call_args.kwargs["env"], {
+                "SBATCH_PARTITION": "p", "DEXONOMY_REPO_ROOT": str(campaign_watchdog.REPO),
+                "DEXONOMY_ENV": sys.prefix})
+            self.assertTrue((root / "logs").is_dir())
 
     def test_lane_command_passes_the_campaign_science(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=dexonomy-family
-#SBATCH --partition=debug
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --time=UNLIMITED
 #SBATCH --requeue
 #SBATCH --open-mode=append
-#SBATCH --chdir=.
 #SBATCH --output=output/slurm_logs/%x-%j.out
 #SBATCH --error=output/slurm_logs/%x-%j.err
 #
 # Run or resume one Sharpa family on whatever node, GPUs and CPUs the job got.
+# Submit from the repository root, with the conda environment activated.
 # Resources are chosen at submission; the runner sizes every stage from them:
 #
-#   sbatch --nodelist=crane7 --gres=gpu:4 --cpus-per-task=128 --mem=0 --exclusive \
+#   mkdir -p output/slurm_logs   # Slurm does not create it, and the job fails without it
+#   sbatch --partition=<partition> --time=<limit> --gres=gpu:4 --cpus-per-task=128 --mem=0 --exclusive \
 #     slurm/dexonomy_family.sbatch \
-#     --run-root output/production/sharpa_dgn_full_e10_catalog_v3_onegpu/families/32_33_Inferior_Pincer \
+#     --run-root output/production/<campaign>/families/32_33_Inferior_Pincer \
 #     --family 32 --epoch-limit 5
 #
 #   # two GPUs, 64 CPUs:            --gres=gpu:2 --cpus-per-task=64
@@ -25,10 +24,23 @@
 # from node-local copies (tools/production/run_node_local.sh).  A failed attempt is retried
 # up to DEXONOMY_ATTEMPTS times; committed epochs, packed init, and on the same
 # node also local init records and grasp/eval progress, are reused.
+#
+# DEXONOMY_REPO_ROOT: the repository, if the job is not submitted from its root.
+# DEXONOMY_ENV:       the Python environment, if it is not the activated conda one.
 set -euo pipefail
 
-readonly repo=.
-readonly env_root=~/miniconda3/envs/dexonomy-gpu
+# Slurm runs a copy of this file, so its own location says nothing about the repository.
+readonly repo=${DEXONOMY_REPO_ROOT:-${SLURM_SUBMIT_DIR:-$PWD}}
+readonly env_root=${DEXONOMY_ENV:-${CONDA_PREFIX:-}}
+if [[ ! -f $repo/tools/production/run_family.py ]]; then
+  echo "$repo is not the Dexonomy repository: submit from its root or set DEXONOMY_REPO_ROOT" >&2
+  exit 2
+fi
+if [[ -z $env_root || ! -x $env_root/bin/python ]]; then
+  echo "no Python environment at '$env_root': activate it before sbatch or set DEXONOMY_ENV" >&2
+  exit 2
+fi
+cd "$repo"
 
 export LC_ALL=C LANG=C
 export CONDA_PREFIX=$env_root
