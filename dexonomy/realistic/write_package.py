@@ -1,4 +1,4 @@
-"""Write the re-optimised grasps as a package of the format of the source grasps (the hand-off to P3's Newton producers).
+"""Write the re-optimised grasps in the format of their source grasps, for the table builders of the training.
 
 Same rows, row order and objects as the source package; every row-aligned array finite. A row whose optimisation
 found no candidate passing the realistic filters (``dexo_success`` False) keeps the source grasp. Replaced per row:
@@ -7,7 +7,7 @@ from the contact hand), ``squeeze_joint_torque_nm`` (the feed-forward direction 
 contact CSR (one entry per source contact link at the optimised contact hand; normal out of the object towards the
 hand). The source values stay as ``*_prev``; the 3 x 3 cell statistics as ``dexo_*``.
 
-    python -m dexonomy.realistic.write_package --source SOURCE_GRASPS --refined full/out_cells/refined.npz \
+    python -m dexonomy.realistic.write_package --source SOURCE --refined OUT/refined/refined.npz \
         --cells full/cells.json --training-physics assets/hand/sharpa_hifi/training_physics --output package/<name>
 """
 

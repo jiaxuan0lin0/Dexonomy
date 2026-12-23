@@ -1,7 +1,7 @@
 """Dexonomy's grasp stage on our reference grasps, in the original or the realistic settings.
 
 ``init``: one Dexonomy init file per reference grasp (instead of the template initialisation): the grasp's palm pose
-and hand shape (the shard's grasp or P3's searched contact candidate) as ``grasp_qpos``; as the contact set the
+and hand shape (the shard's grasp or a searched contact candidate) as ``grasp_qpos``; as the contact set the
 grasp's own Dexonomy contact links (``contact_link`` of the shard row: the grasp type's contact semantics), each paired
 with the closest hand-object point pair of that link at the pose (hi-fi hand colliders vs the Newton object pieces);
 ``required_cbody`` one group per reference finger (any link of that finger) and the palm when it is a contact link.
@@ -64,7 +64,7 @@ EVO_PALM = (0.015, 15.0)  # evolve: epoch-1 palm offset (m, deg), times EVO_SHRI
 EVO_SLIDE = 0.020  # evolve: epoch-1 contact-target slide (m), times EVO_SHRINK per epoch
 EVO_SHRINK = 0.6
 EVO_REPORT = (0, 1, 2)  # evolve: rounds whose best candidate is written out (prefix e<round>_; round 0 = the union)
-MIN_CONTACT_FINGERS = 2  # v2 candidates: at least two fingers in contact (P3's acceptance rejects fewer)
+MIN_CONTACT_FINGERS = 2  # v2 candidates: at least two fingers in contact (the acceptance test in training rejects fewer)
 SPRING_STEP, SPRING_SUBSTEP = 20, 10  # op/grasp.yaml
 CONTACT_THRE = 0.002  # op/grasp.yaml filter.contact.thre
 INIT_SEARCH = 0.02  # init: closest point pair of a contact link within 20 mm

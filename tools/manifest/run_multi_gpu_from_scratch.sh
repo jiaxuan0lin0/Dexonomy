@@ -27,7 +27,8 @@ if [[ -f "$manifest" ]]; then
   echo "using existing initialization manifest: $manifest"
 else
   tools/manifest/run_multi_gpu_initialization.sh "$source_save_dir" "$gpu_count" "$init_n_cfg"
-  "$python_bin" tools/manifest/build_init_manifest.py \
+  srun --nodes=1 --ntasks=1 --cpus-per-task="${DEXONOMY_UTILITY_CPUS:-4}" --exact \
+    "$python_bin" tools/manifest/build_init_manifest.py \
     --source-root "$source_root" \
     --output "$manifest"
 fi

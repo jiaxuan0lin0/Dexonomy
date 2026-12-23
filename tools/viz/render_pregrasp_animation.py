@@ -169,8 +169,8 @@ def render_grasp(grasp: dict, title: str, hand_xml: Path) -> list[Image.Image]:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--campaign", type=Path,
-                        default=REPO / "output/production/sharpa_dgn_full_e10_catalog_v3_onegpu")
+    parser.add_argument("--campaign", type=Path, required=True,
+                        help="campaign folder under output/production")
     parser.add_argument("--families", type=int, nargs="+", default=[0, 4, 8, 10, 13, 19, 23, 32])
     parser.add_argument("--columns", type=int, default=4)
     parser.add_argument("--out", type=Path, required=True)
