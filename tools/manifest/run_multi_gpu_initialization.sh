@@ -9,7 +9,7 @@ fi
 save_dir=$1
 gpu_count=$2
 n_cfg=${3:-100}
-repo=${DEXONOMY_REPO_ROOT:-.}
+repo=${DEXONOMY_REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)}
 workers=${INIT_WORKERS_PER_GPU:-4}
 
 [[ "$gpu_count" =~ ^[0-9]+$ && "$gpu_count" -gt 0 ]] || { echo "invalid GPU_COUNT" >&2; exit 2; }
@@ -24,10 +24,11 @@ fi
 
 cd "$repo"
 [[ -d assets/hand/sharpa/init_tmpl ]] || { echo "missing Sharpa templates" >&2; exit 2; }
+cpus_per_gpu=$(tools/manifest/cpus_per_gpu.sh "$gpu_count")
 
 export PYTHONNOUSERSITE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 
-srun --nodes=1 --ntasks="$gpu_count" --cpus-per-task=16 --gpus-per-task=1 \
+srun --nodes=1 --ntasks="$gpu_count" --cpus-per-task="$cpus_per_gpu" --gpus-per-task=1 \
   --gpu-bind=single:1 --cpu-bind=cores --hint=nomultithread \
   --kill-on-bad-exit=1 --exact \
   bash -c '

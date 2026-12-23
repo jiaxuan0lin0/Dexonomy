@@ -8,7 +8,7 @@ fi
 
 run_name=$1
 gpu_count=$2
-repo=${DEXONOMY_REPO_ROOT:-.}
+repo=${DEXONOMY_REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)}
 manifest=${MANIFEST:-manifests/all.json}
 source_root=${SOURCE_INIT_ROOT:-output/production_source/init_data}
 manifest_dir=${MANIFEST_SHARD_DIR:-manifests/$run_name}
@@ -32,6 +32,7 @@ fi
 cd "$repo"
 [[ -f "$manifest" ]] || { echo "missing manifest: $manifest" >&2; exit 2; }
 [[ -d "$source_root" ]] || { echo "missing source init root: $source_root" >&2; exit 2; }
+cpus_per_gpu=$(tools/manifest/cpus_per_gpu.sh "$gpu_count")
 
 if [[ -d "$manifest_dir" && -n "$(find "$manifest_dir" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
   echo "using existing manifest shards: $manifest_dir"
@@ -52,7 +53,7 @@ srun --nodes=1 --ntasks=1 --cpus-per-task="$utility_cpus" --exact \
 
 launch() {
   local mode=$1
-  srun --nodes=1 --ntasks="$gpu_count" --cpus-per-task=16 --gpus-per-task=1 \
+  srun --nodes=1 --ntasks="$gpu_count" --cpus-per-task="$cpus_per_gpu" --gpus-per-task=1 \
     --gpu-bind=single:1 --cpu-bind=cores --hint=nomultithread \
     --kill-on-bad-exit=1 --exact \
     tools/manifest/run_multi_gpu_production_shard.sh \

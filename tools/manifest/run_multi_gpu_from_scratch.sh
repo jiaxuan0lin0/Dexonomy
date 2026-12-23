@@ -8,7 +8,7 @@ fi
 
 run_name=$1
 gpu_count=$2
-repo=${DEXONOMY_REPO_ROOT:-.}
+repo=${DEXONOMY_REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)}
 source_save_dir=${SOURCE_SAVE_DIR:-output/production_source}
 source_root=${SOURCE_INIT_ROOT:-$source_save_dir/init_data}
 manifest=${MANIFEST:-manifests/all.json}
