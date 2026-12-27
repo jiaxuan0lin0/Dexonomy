@@ -11,12 +11,15 @@ python -c "import torch, warp as wp; wp.init(); print(torch.__version__, torch.c
 
 ## pip or uv
 
-Run one of these in the repository, after the clone and the submodule step of the README:
+Run one of these in the repository, after the Rust, clone and submodule steps of the README:
 
 ```bash
 pip install -r requirement.txt     # the packages of environment.yml, in your own Python environment
 uv sync --frozen                   # the versions pinned in uv.lock, Python 3.12 or later
 ```
+
+Both build the Rust package `native/` (`dexonomy-native`), which the [refinement](REFINEMENT.md) uses. After a change in it,
+`uv sync` builds it again; with pip, run `pip install ./native`.
 
 Packages in `~/.local` can hide the ones of the environment. `PYTHONNOUSERSITE=1` prevents that; the conda environment sets it.
 The PyTorch wheel brings its own CUDA runtime, so no CUDA toolkit is needed.

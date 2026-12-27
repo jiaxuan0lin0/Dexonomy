@@ -8,13 +8,13 @@ Sharpa hand. It turns existing Sharpa grasps into reference grasps that hold und
 python -m dexonomy.realistic.refine init --shard SOURCE/shard_000.npz --objects INPUT/objects --source orig --output OUT/init
 # 2. Search around every source grasp and keep the best candidate
 python -m dexonomy.realistic.refine run --init OUT/init --mode evolve --cells INPUT/cells.json \
-  --spring-steps 60 --workers "$(nproc)" --output OUT/refined
+  --spring-steps 60 --output OUT/refined
 # 3. Write the result in the format of the source grasps
 python -m dexonomy.realistic.write_package --source SOURCE --refined OUT/refined/refined.npz --cells INPUT/cells.json \
   --training-physics assets/hand/sharpa_hifi/training_physics --output OUT/package
 ```
 
-All steps run on the CPU.
+All steps run on the CPU; `run` refines one grasp per CPU at a time (`--workers`).
 
 ## Input
 

@@ -18,7 +18,9 @@ This is an extended version of Dexonomy, not the official one.
 
 ## Installation
 
-You need Linux, conda and an NVIDIA GPU with a driver for CUDA 12.8.
+You need Linux, conda, an NVIDIA GPU with a driver for CUDA 12.8, and [Rust](https://rustup.rs). If `cargo --version`
+fails, install Rust for your user (no root) and open a new shell:
+`curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal`
 
 ```bash
 git clone https://github.com/jiaxuan0lin0/Dexonomy.git
