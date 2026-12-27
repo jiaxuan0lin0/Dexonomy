@@ -17,6 +17,7 @@ dependencies:
       - --extra-index-url https://download.pytorch.org/whl/cu128
       - torch==2.7.1+cu128
       - ruamel.yaml.clib>=0.2.12
+      - ./native
       - -e .
 
 variables:

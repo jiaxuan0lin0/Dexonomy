@@ -540,7 +540,7 @@ class MuJoCo_BaseEnv:
     def get_contacts(self, obj_margin=None) -> tuple[dict, dict]:
         if obj_margin is not None:
             self.set_obj_margin(obj_margin, temporal=True)
-            mujoco.mj_forward(self._model, self._data)
+            self.forward()
 
         # object body id > object_id. hand_id >= hand body id > world_id.
         object_id = self.n_hand_body + len(self._data.mocap_pos)
@@ -623,8 +623,11 @@ class MuJoCo_BaseEnv:
             # set_ctrl ran at the previous pose; the firmware clamps at the measured (new) one.
             self._clamp_coupled_ctrl()
             self._model.key_ctrl[0] = np.copy(self._data.ctrl)
-        mujoco.mj_forward(self._model, self._data)
+        self.forward()
         return
+
+    def forward(self) -> None:
+        mujoco.mj_forward(self._model, self._data)
 
     def run_trajectory(
         self, ctrl_qpos, ctrl_type, ext_fdir, step=5, substep=5

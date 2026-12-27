@@ -21,6 +21,7 @@ dependencies = [
     "hydra-core==1.3.2",
     "usd-core==25.2",
     "ruamel.yaml==0.18.10",
+    "dexonomy-native",  # native/: the Rust part of the grasp refinement
 ]
 
 [tool.setuptools]
@@ -32,3 +33,6 @@ dexrun = "dexonomy.main:main"     # Single-operation runner
 dexsyn = "dexonomy.script:main"  # Full pipeline runner
 dexsyn_admm = "dexonomy.script_admm:main"  # Full pipeline runner
 dexannotate = "dexonomy.annotate_pose:main"  # Interactive actuator pose editor
+
+[tool.uv.sources]
+dexonomy-native = { path = "native" }

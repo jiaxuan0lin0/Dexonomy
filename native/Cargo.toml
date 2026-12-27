@@ -1,0 +1,23 @@
+[package]
+name = "dexonomy-native"
+version = "0.1.0"
+edition = "2024"
+description = "The CPU-heavy parts of Dexonomy's grasp refinement: load sharing and the contact-force cone programs"
+publish = false
+
+[lib]
+name = "dexonomy_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+numpy = "0.30.0"
+pyo3 = { version = "0.30.1", features = ["abi3-py310"] }
+
+[features]
+extension-module = ["pyo3/extension-module"]
+default = ["extension-module"]
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "unwind"

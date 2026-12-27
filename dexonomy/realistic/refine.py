@@ -47,7 +47,7 @@ import numpy as np  # noqa: E402
 from dexonomy.qp.qp_single import ContactQP  # noqa: E402
 from dexonomy.realistic import physics as phy  # noqa: E402
 from dexonomy.realistic import scene as sc  # noqa: E402
-from dexonomy.realistic.robust_qp import RobustGraspModel, solve  # noqa: E402
+from dexonomy.realistic.robust_qp import RobustGraspModel, largest_loads, solve  # noqa: E402
 
 MODES = {
     "orig": {"cdist": 0.001, "hand_margin": 0.001, "spring": True},
@@ -322,10 +322,7 @@ def cell_program(cs, com: np.ndarray, cells: list[dict], masses: list[float]) ->
     friction factor g of the friction bin) the largest load factor alpha of the full gravity wrench (``solve``,
     the training's contact settings); held: alpha >= 1. Score: the probability-weighted number of held cells; margin:
     the probability-weighted min(alpha, 2) / 2 (the tie-break)."""
-    alpha = np.zeros(len(cells))
-    for i, c in enumerate(cells):  # the nine cells (a fixed grid)
-        res, _ = solve(cs, com, "load", masses[c["mass_bin"]], c["g_mid"])
-        alpha[i] = res.alpha if res.feasible else 0.0
+    alpha = largest_loads(cs, com, [(masses[c["mass_bin"]], c["g_mid"]) for c in cells])
     p = np.array([c["probability"] for c in cells])
     held = alpha >= 1.0
     return {"alpha": alpha, "held": held, "score": float(p @ held), "margin": float(p @ (np.minimum(alpha, 2.0) / 2.0))}
@@ -454,23 +451,29 @@ def pregrasp(env, info, qpos: np.ndarray, g: dict) -> tuple[np.ndarray, np.ndarr
     margin = 0.02  # finger_separations' margin: MuJoCo's distances change slightly with it
     env.set_obj_margin(margin, temporal=True)
 
+    def pose(h: np.ndarray) -> None:
+        env._data.qpos[:29] = np.concatenate([qpos[:7], np.clip(h, lo_lim, hi_lim)])
+
+    def shallow(dist: np.ndarray) -> bool:
+        return bool((-dist.astype(np.float32) <= REAL_SELF_PEN_TOL).all())
+
+    pose(base)
+    env.collide_hand()
+    con = env._data.contact
+    hand_dist, hand_f1, hand_f2 = con.dist.copy(), info.geom_finger[con.geom1], info.geom_finger[con.geom2]
+
     def probe(h: np.ndarray, f: int) -> tuple[float, bool]:
-        """``finger_separations``[f] and the self-penetration test at a hand, from the kinematics and one collision pass:
-        full mj_forward steps would take most of the search's time here."""
-        m, d = env._model, env._data
-        d.qpos[:29] = np.concatenate([qpos[:7], np.clip(h, lo_lim, hi_lim)])
-        mujoco.mj_kinematics(m, d)
-        mujoco.mj_collision(m, d)
-        g1, g2, dist = d.contact.geom1, d.contact.geom2, d.contact.dist
-        hand1, hand2 = info.geom_is_hand[g1], info.geom_is_hand[g2]
-        to_object = ((info.geom_finger[g1] == f) & info.geom_is_obj[g2]) | ((info.geom_finger[g2] == f) & info.geom_is_obj[g1])
-        sep = float(dist[to_object].min(initial=margin))
-        return sep, bool((-dist[hand1 & hand2].astype(np.float32) <= REAL_SELF_PEN_TOL).all())
+        """``finger_separations``[f] and the self-penetration test at a hand that differs from ``base`` in finger f only:
+        the kinematics and the collision pairs of this finger; ``rest_ok`` answers for the others."""
+        pose(h)
+        sep, dist = env.collide_finger(f, margin)
+        return sep, rest_ok and shallow(dist)
 
     for f, joints in enumerate(FINGER_JOINTS):  # five fingers
         generic = np.zeros(22)
         generic[joints] = -OPEN_RAD * OPEN_JOINTS[joints]
         directions = [d for d in (source * np.isin(np.arange(22), joints), generic) if np.abs(d).max() > 1e-6]
+        rest_ok = shallow(hand_dist[(hand_f1 != f) & (hand_f2 != f)])
         sep0, _ = probe(base, f)
         if sep0 >= PREGRASP_GAP:
             continue
@@ -1217,7 +1220,7 @@ def main() -> None:
     p = sub.add_parser("run")
     p.add_argument("--init", type=Path, required=True)
     p.add_argument("--mode", choices=tuple(MODES), required=True)
-    p.add_argument("--workers", type=int, default=16)
+    p.add_argument("--workers", type=int, default=len(os.sched_getaffinity(0)), help="default: the CPUs of this process")
     p.add_argument("--rows", type=int, default=None)
     p.add_argument("--cells", type=Path, default=None, help="cells mode: the 3 x 3 grid (export_cells.py)")
     p.add_argument("--candidates", type=int, default=CELL_CANDIDATES, help="cells mode: slid-target candidates")

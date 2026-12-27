@@ -69,7 +69,7 @@ def test_force_dependent_torsion_is_conservative_and_helps():
     res, rec = solve(cs, np.zeros(3), "ff", m)
     assert res.feasible and rec["valid"][0] and rec["iterations"] > 1
     model = RobustGraspModel(cs, com=np.zeros(3), levers=res.levers[0])
-    own = model.case_levers(model.case_normals(res, m))
+    own = model.case_levers(res, m)
     assert np.all(res.levers <= own + 1e-7) and res.levers.max() > phy.TORSION_MIN
     assert np.sum((res.tau_ff / model.effort) ** 2) <= np.sum((first.tau_ff / model.effort) ** 2) + 1e-9
     load, _ = solve(cs, np.zeros(3), "load", m)

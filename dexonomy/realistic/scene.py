@@ -3,9 +3,11 @@ surface classes and hand-point Jacobians."""
 
 from __future__ import annotations
 
+import ctypes
 import os
 from pathlib import Path
 
+import dexonomy_native
 import mujoco
 import numpy as np
 
@@ -47,36 +49,123 @@ def scene_cfg(obj_xml: str) -> dict:
             "task": {"type": "force_closure", "obj_name": OBJ_NAME}}
 
 
-def opt_env(obj_xml: str, obj_margin: float, hand_margin: float) -> MuJoCo_OptEnv:
+# the pair filter as MuJoCo's native callback: int (const mjModel*, mjData*, int geom1, int geom2)
+CONTACT_FILTER = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int)(
+    dexonomy_native.contact_filter_address())
+GAP_TOL = 1e-5  # MuJoCo's hull distances differ from the filter's by about 1e-6 m
+
+
+class FilteredEnv(MuJoCo_OptEnv):
+    """The optimisation env with every collision pass behind ``dexonomy_native.PairFilter``: MuJoCo's contacts, without
+    the hull tests of the pairs that are clearly apart."""
+
+    _filter = None  # until the model is built
+
+    def build_filter(self) -> None:
+        m, d = self._model, self._data
+        self._info = info = HandInfo(m)
+        mesh = m.geom_dataid
+        hulls = [m.mesh_vert[m.mesh_vertadr[k]:m.mesh_vertadr[k] + m.mesh_vertnum[k]] for k in mesh]
+        # The filter answers faster than MuJoCo's bounding-box trees, which also miss a few pairs within the margin.
+        m.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_MIDPHASE
+        self._filter = dexonomy_native.PairFilter(
+            m.geom_contype, m.geom_conaffinity, m.geom_margin, d.geom_xpos, d.geom_xmat, m.geom_rbound, m.body_contype,
+            m.body_conaffinity, m.geom_bodyid, info.geom_is_obj, info.geom_finger.astype(np.int64), hulls)
+
+    def set_obj_margin(self, obj_margin: float, temporal: bool = False) -> None:
+        if self._filter is None:
+            return super().set_obj_margin(obj_margin, temporal)
+        if not temporal:
+            self._cfg.obj_margin = obj_margin
+        self._model.geom_margin[self._info.geom_is_obj] = obj_margin
+
+    def _filtered(self, step, passes: int = 1) -> None:
+        """``step`` (one collision pass at the kinematics of qpos) ``passes`` times."""
+        m, d = self._model, self._data
+        mujoco.set_mjcb_contactfilter(CONTACT_FILTER)
+        try:
+            for _ in range(passes):
+                mujoco.mj_kinematics(m, d)
+                self._filter.begin()
+                step(m, d)
+        finally:
+            self._filter.end()
+            mujoco.set_mjcb_contactfilter(None)
+
+    def forward(self) -> None:
+        super().forward() if self._filter is None else self._filtered(mujoco.mj_forward)
+
+    def step_sim(self, substep: int) -> None:
+        self._filtered(mujoco.mj_step, substep)
+
+    def collide(self) -> None:
+        """Poses, contacts and what the Jacobians need at qpos, without the dynamics."""
+        self._filtered(mujoco.mj_collision)
+        mujoco.mj_comPos(self._model, self._data)
+
+    def collide_hand(self) -> None:
+        """As ``collide``, the contacts within the hand only."""
+        m, d = self._model, self._data
+        mujoco.mj_kinematics(m, d)
+        mujoco.set_mjcb_contactfilter(CONTACT_FILTER)
+        self._filter.begin_hand()
+        try:
+            mujoco.mj_collision(m, d)
+        finally:
+            self._filter.end()
+            mujoco.set_mjcb_contactfilter(None)
+
+    def collide_finger(self, finger: int, limit: float) -> tuple[float, np.ndarray]:
+        """As ``collide``, for one finger: its smallest distance to the object (at most ``limit``, the object's margin)
+        and the distances of its contacts within the hand."""
+        m, d, is_obj = self._model, self._data, self._info.geom_is_obj
+        mujoco.mj_kinematics(m, d)
+        mujoco.set_mjcb_contactfilter(CONTACT_FILTER)
+        try:
+            for tolerance in (GAP_TOL, np.inf):
+                gap = self._filter.begin_finger(finger, limit, tolerance)
+                mujoco.mj_collision(m, d)
+                dist, to_object = d.contact.dist, is_obj[d.contact.geom1] | is_obj[d.contact.geom2]
+                sep = float(dist[to_object].min(initial=limit))
+                if sep <= gap + GAP_TOL:
+                    break  # else MuJoCo misjudged the closest pair (it does so now and then): let all pairs decide
+        finally:
+            self._filter.end()
+            mujoco.set_mjcb_contactfilter(None)
+        return sep, dist[~to_object]
+
+
+def opt_env(obj_xml: str, obj_margin: float, hand_margin: float) -> FilteredEnv:
     """Dexonomy's optimisation env (hand on a free joint welded loosely to a mocap, object fixed at the origin). The
     object's colliders also take the tool's collision bit (2), so the tool pushes the hand off the object while the
     springs close it; the tool never collides with the hand (its conaffinity is 0, the hand's contype 1)."""
-    env = MuJoCo_OptEnv(hand_cfg=HandCfg(xml_path=str(HIFI_HAND_XML), freejoint=True), scene_cfg=scene_cfg(obj_xml),
-                        sim_cfg=MuJoCo_OptCfg(obj_margin=obj_margin, hand_margin=hand_margin))
+    env = FilteredEnv(hand_cfg=HandCfg(xml_path=str(HIFI_HAND_XML), freejoint=True), scene_cfg=scene_cfg(obj_xml),
+                      sim_cfg=MuJoCo_OptCfg(obj_margin=obj_margin, hand_margin=hand_margin))
     m = env._model
     body_name = [m.body(i).name for i in range(m.nbody)]
     obj = np.array([body_name[b].startswith(OBJ_PREFIX) for b in m.geom_bodyid]) & (m.geom_contype != 0)
     m.geom_conaffinity[obj] |= 2
+    env.build_filter()
     return env
 
 
-def tool_clearance(env: MuJoCo_OptEnv, info: "HandInfo", distmax: float = 0.05) -> float:
+def tool_clearance(env: FilteredEnv, info: "HandInfo", distmax: float = 0.05) -> float:
     """The tool's signed distance to the object [m] at the current pose (negative: penetration depth; ``distmax`` when
     farther). Overlap: the deepest tool-object contact of MuJoCo's collision pass (mj_geomDistance does not report
     the depth of overlapping meshes in MuJoCo 3.3); apart: the minimum over (tool geom, object collider) of
     mj_geomDistance (the convex hulls; equal to the derive check's GJK distance within a few micrometres)."""
     m, d = env._model, env._data
-    mujoco.mj_forward(m, d)
-    depth = [c.dist for c in d.contact[:d.ncon] if (info.geom_is_tool[c.geom1] and info.geom_is_obj[c.geom2]) or
-             (info.geom_is_tool[c.geom2] and info.geom_is_obj[c.geom1])]
-    if depth and min(depth) < 0:
-        return float(min(depth))
-    best = distmax
+    mujoco.mj_kinematics(m, d)
+    gap, pairs = env._filter.closest_pairs(info.tool_geoms, distmax, GAP_TOL)  # mj_geomDistance only where it matters
+    if gap <= GAP_TOL:
+        env.collide()
+        g1, g2, dist = d.contact.geom1, d.contact.geom2, d.contact.dist
+        tool = (info.geom_is_tool[g1] & info.geom_is_obj[g2]) | (info.geom_is_tool[g2] & info.geom_is_obj[g1])
+        depth = float(dist[tool].min(initial=0.0))
+        if depth < 0:
+            return depth
     fromto = np.zeros(6)
-    for a in info.tool_geoms:  # the tool's few pieces x the object's colliders
-        for b in info.obj_geoms:
-            best = min(best, mujoco.mj_geomDistance(m, d, int(a), int(b), distmax, fromto))
-    return float(best)
+    return float(min([distmax] + [mujoco.mj_geomDistance(m, d, a, b, distmax, fromto) for a, b in pairs]))
 
 
 class HandInfo:
@@ -114,24 +203,20 @@ class HandInfo:
                                        for n in phy.JOINT_NAMES])
 
 
-def raw_contacts(env: MuJoCo_OptEnv, info: HandInfo, margin: float) -> list[dict]:
+def raw_contacts(env: FilteredEnv, info: HandInfo, margin: float) -> list[dict]:
     """Hand-object contacts within ``margin`` (object geoms' margin set temporarily; hand margins stay): per contact
     the hand geom, link, signed distance, points on the object and hand surfaces and the hand->object normal."""
     m, d = env._model, env._data
     env.set_obj_margin(margin, temporal=True)
-    mujoco.mj_forward(m, d)
+    env.collide()
     out = []
-    for k in range(d.ncon):  # MuJoCo's contact rows of this pose
-        c = d.contact[k]
-        g1, g2 = int(c.geom1), int(c.geom2)
-        if info.geom_is_hand[g1] and info.geom_is_obj[g2]:
-            hg, n = g1, np.array(c.frame[:3])
-        elif info.geom_is_hand[g2] and info.geom_is_obj[g1]:
-            hg, n = g2, -np.array(c.frame[:3])
-        else:
-            continue
-        dist = float(c.dist)
-        pos = np.array(c.pos)
+    g1, g2, dists, points, normals = (np.array(a) for a in (d.contact.geom1, d.contact.geom2, d.contact.dist,
+                                                            d.contact.pos, d.contact.frame[:, :3]))
+    hand_first = info.geom_is_hand[g1] & info.geom_is_obj[g2]
+    hand_second = info.geom_is_hand[g2] & info.geom_is_obj[g1]
+    for k in np.flatnonzero(hand_first | hand_second):  # MuJoCo's hand-object contact rows of this pose
+        hg, n = (int(g1[k]), normals[k]) if hand_first[k] else (int(g2[k]), -normals[k])
+        dist, pos = float(dists[k]), points[k]
         hand_point = pos - 0.5 * dist * n
         body = int(info.geom_body[hg])
         point_body = d.xmat[body].reshape(3, 3).T @ (hand_point - d.xpos[body])
@@ -140,11 +225,10 @@ def raw_contacts(env: MuJoCo_OptEnv, info: HandInfo, margin: float) -> list[dict
                     "obj_point": pos + 0.5 * dist * n, "hand_point": hand_point, "surface": surface,
                     "pad": bool(info.geom_is_pad[hg]), "finger": int(info.geom_finger[hg])})
     env.set_obj_margin(env._cfg.obj_margin, temporal=True)
-    mujoco.mj_forward(m, d)
     return out
 
 
-def contact_set(env: MuJoCo_OptEnv, info: HandInfo, contacts: list[dict]) -> ContactSet:
+def contact_set(env: FilteredEnv, info: HandInfo, contacts: list[dict]) -> ContactSet:
     """Realistic-mode contact set: pair friction by surface class, pad torsion fingers, compliance, Jacobians."""
     m, d = env._model, env._data
     n = len(contacts)
